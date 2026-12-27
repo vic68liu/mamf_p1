@@ -1,0 +1,27 @@
+version: "1.0"
+framework: trading-mamf
+description: >
+  Hybrid hierarchical deployment: central governance coordinates domain Managers.
+  Each domain Manager keeps its own registry, workflow and state; the central
+  coordinator enforces recommendation-only, human-approval and audit invariants.
+
+governance:
+  execution_mode: recommendation_only
+  human_approval_required: true
+  broker_execution_enabled: false
+  immutable_rules:
+    - risk_hard_veto
+    - tava_release_gate
+    - recommendation_only
+    - human_approval_required
+  central_state_dir: .hierarchy_state
+
+managers:
+  trading-daily:
+    role: domain_manager
+    config_dir: config
+    state_dir: .hierarchy_state/daily
+  trading-round:
+    role: domain_manager
+    config_dir: config/round
+    state_dir: .hierarchy_state/round

@@ -1,0 +1,38 @@
+version: "1.0"
+id: improvement
+name: Controlled Agent Improvement Workflow
+description: >
+  Separate from normal Agent execution. The Improvement Agent may only propose
+  changes; the Manager deploys only after benchmark, regression tests, shadow
+  comparison and named human approval.
+steps:
+  - step_id: detect
+    owner: evaluator-agent
+  - step_id: diagnose
+    owner: improvement-agent
+  - step_id: propose
+    owner: improvement-agent
+  - step_id: benchmark
+    owner: test-agent
+    requires:
+      - golden_cases
+      - adversarial_tests
+  - step_id: shadow
+    owner: test-agent
+    requires:
+      - candidate_vs_production_comparison
+      - no_regression
+  - step_id: approve
+    owner: human
+    requires:
+      - named_human_approver
+  - step_id: deploy
+    owner: manager-agent
+    requires:
+      - approval_record
+      - versioned_agent_definition
+  - step_id: monitor
+    owner: manager-agent
+    requires:
+      - regression_tracking
+      - rollback_plan

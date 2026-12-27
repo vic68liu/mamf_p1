@@ -1,0 +1,37 @@
+{
+  "proposal_id": "IMP-20261226-003",
+  "proposal_timestamp": "2026-12-26T09:00:00Z",
+  "agent_id": "liquidity-analysis",
+  "from_version": "1.0.0",
+  "to_version": "1.0.1",
+  "author": "improvement-agent",
+  "author_role": "improvement",
+  "target": "skill",
+  "priority": "high",
+  "category": "Data quality",
+  "summary": "Add liquidity source freshness validation step.",
+  "problem": "Stale liquidity market data can reduce analysis reliability.",
+  "evidence": [
+    "Liquidity analysis accepted stale source data in a prior run."
+  ],
+  "root_cause": "Liquidity skill does not enforce a maximum source age.",
+  "proposed_solution": "Reject liquidity findings when the primary source is older than 24 hours.",
+  "expected_improvement": "Prevent stale data from reaching the risk gate and decision engine.",
+  "changes": [
+    "Reject liquidity findings when the primary source is older than 24 hours."
+  ],
+  "direct_production_edit": false,
+  "modifies_immutable_rule": false,
+  "benchmark": {
+    "passed": true,
+    "baseline_score": 84.0,
+    "candidate_score": 90.0,
+    "regression_tests": { "passed": true, "total": 20, "failed": 0 }
+  },
+  "shadow": {
+    "passed": true,
+    "baseline_score": 84.0,
+    "candidate_score": 90.0
+  },
+  "approvals": []
+}

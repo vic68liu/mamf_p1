@@ -1,0 +1,15 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.venv
+frontend/node_modules
+frontend/.vite
+state
+docker_state
+reports
+tmp_*
+.hierarchy_state
+.mamf_state

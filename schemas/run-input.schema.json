@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/run-input.schema.json",
+  "title": "RunInput",
+  "description": "Deterministic input for one MAMF workflow run. Agent outputs and execution telemetry are supplied by fixtures (P1) or an OpenClaw adapter (future integration).",
+  "type": "object",
+  "required": ["run_id", "run_timestamp", "inputs", "agent_results"],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 1 },
+    "run_timestamp": { "type": "string" },
+    "workflow_id": { "type": "string" },
+    "idempotency_key": { "type": "string" },
+    "as_of": { "type": "string" },
+    "default_input_ref": { "type": "string" },
+    "agent_input_refs": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "inputs": { "type": "object" },
+    "data_validation": { "type": "object" },
+    "execution": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "duration_ms": { "type": "number", "minimum": 0 },
+          "token_usage": { "type": "number", "minimum": 0 },
+          "timeout_attempts": { "type": "integer", "minimum": 0 },
+          "unavailable": { "type": "boolean" }
+        }
+      }
+    },
+    "agent_results": { "type": "object" },
+    "simulation": { "type": "object" },
+    "improvement_proposal": { "type": "object" }
+  },
+  "additionalProperties": true
+}

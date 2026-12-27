@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mamf-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mamf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mamf}
+      POSTGRES_DB: ${POSTGRES_DB:-mamf}
+    ports:
+      - "${MAMF_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - mamf_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mamf} -d ${POSTGRES_DB:-mamf}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    container_name: mamf-api
+    environment:
+      MAMF_CONFIG_DIR: /app/config/round
+      MAMF_STATE_DIR: /app/state
+      MAMF_API_KEYS: >-
+        {"docker-viewer-key":"viewer","docker-operator-key":"operator","docker-approver-key":"approver","docker-admin-key":"admin"}
+      MAMF_CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080
+      MAMF_POSTGRES_DSN: postgresql://${POSTGRES_USER:-mamf}:${POSTGRES_PASSWORD:-mamf}@postgres:5432/${POSTGRES_DB:-mamf}
+      OTEL_SERVICE_NAME: trading-mamf-api
+    ports:
+      - "${MAMF_API_PORT:-8000}:8000"
+    volumes:
+      - ./docker_state:/app/state
+    command:
+      - sh
+      - -c
+      - python -m mamf history sync-postgres --dsn "$$MAMF_POSTGRES_DSN" --state-dir /app/state || true; exec uvicorn mamf.api:app --host 0.0.0.0 --port 8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: nginx:1.27-alpine
+    container_name: mamf-frontend
+    ports:
+      - "${MAMF_FRONTEND_PORT:-8080}:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      - api
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: mamf-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "${MAMF_PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: mamf-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${MAMF_GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  mamf_pgdata:

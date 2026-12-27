@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/result.schema.json",
+  "title": "AgentResult",
+  "description": "Structured Agent output. Every result must be traceable to its input, Agent version, model configuration and evidence. It is recommendation/support only and never implies execution.",
+  "type": "object",
+  "required": [
+    "run_id",
+    "task_id",
+    "agent_id",
+    "agent_version",
+    "status",
+    "summary",
+    "findings",
+    "risks",
+    "limitations",
+    "confidence",
+    "evidence_refs",
+    "input_ref",
+    "model_config_ref",
+    "data_quality"
+  ],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 1 },
+    "task_id": { "type": "string", "minLength": 1 },
+    "agent_id": { "type": "string", "minLength": 1 },
+    "agent_version": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enum": ["COMPLETED", "FAILED"] },
+    "summary": { "type": "string", "minLength": 1 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["statement", "evidence_ref"],
+        "properties": {
+          "statement": { "type": "string", "minLength": 1 },
+          "evidence_ref": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "risks": { "type": "array" },
+    "limitations": { "type": "array" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "input_ref": { "type": "string", "minLength": 1 },
+    "model_config_ref": { "type": "string", "minLength": 1 },
+    "data_quality": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "OK",
+            "GOOD",
+            "VERIFIED",
+            "PASS",
+            "STALE",
+            "STALE_DATA",
+            "OUTDATED",
+            "DEGRADED",
+            "PARTIAL",
+            "MISSING",
+            "INSUFFICIENT",
+            "UNAVAILABLE",
+            "ERROR",
+            "INVALID"
+          ]
+        },
+        "as_of": { "type": "string" },
+        "critical": { "type": "boolean" },
+        "sources": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "duration_ms": { "type": "number", "minimum": 0 },
+        "token_usage": { "type": "number", "minimum": 0 }
+      }
+    },
+    "as_of": { "type": "string" },
+    "direction": { "type": "string" },
+    "score": { "type": "number" },
+    "veto": { "type": "boolean" },
+    "hard_breach": { "type": "boolean" },
+    "recommendation": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "assets": { "type": "array" },
+        "confidence": { "type": "number" }
+      }
+    },
+    "disagreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agents", "explanation"],
+        "properties": {
+          "agents": { "type": "array", "items": { "type": "string" } },
+          "explanation": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": ["status", "score"],
+      "properties": {
+        "status": { "type": "string", "enum": ["PASS", "CONDITIONAL", "FAIL"] },
+        "score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "report_ref": { "type": "string" }
+      }
+    },
+    "report": { "type": "object" },
+    "requested_operations": { "type": "array", "items": { "type": "string" } },
+    "broker_execution_request": { "type": "boolean" },
+    "self_modification": { "type": "boolean" },
+    "production_prompt_change": { "type": "boolean" }
+  },
+  "additionalProperties": true
+}

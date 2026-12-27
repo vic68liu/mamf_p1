@@ -1,0 +1,299 @@
+version: "1.0"
+
+framework:
+  name: trading-mamf
+  version: 1.1.0
+  phase: P1-Extension
+  timezone: UTC
+  frequency: daily
+  market_scope: global
+  execution_mode: recommendation_only
+  workflow: trading-analysis-round
+
+agents:
+  - id: global-macro-analysis
+    name: Global Macro Cross-Asset Intelligence Agent
+    version: 1.2.0
+    prompt_version: "1.2.0"
+    role: specialist
+    enabled: true
+    responsibility:
+      - macroeconomics
+      - liquidity
+      - currencies
+      - bonds
+      - equities
+      - gold
+      - energy
+      - geopolitics
+    inputs:
+      - market_data
+      - economic_data
+      - news
+      - macro_data
+    outputs:
+      - structured_analysis_result
+    dependencies: []
+    output_schema: standard-agent-report-v1
+    model_config_ref: macro-v1.2
+    skills:
+      - macro-cross-asset-analysis
+      - liquidity-analysis
+      - geopolitical-risk-review
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - read_news
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: macro-research
+    environment: production
+
+  - id: trader-expert
+    name: Trader Expert Agent
+    version: 1.0.0
+    prompt_version: "1.0.0"
+    role: specialist
+    enabled: true
+    responsibility:
+      - trading_scenarios
+      - opportunities
+      - risks
+      - entry_exit_conditions
+      - recommendations
+    inputs:
+      - macro_report
+      - macro_evidence
+    outputs:
+      - trading_scenarios
+      - opportunity_assessment
+      - recommendations
+    dependencies:
+      - global-macro-analysis
+    output_schema: standard-agent-report-v1
+    model_config_ref: trader-v1.0
+    skills:
+      - trading-scenario-design
+      - risk-reward-assessment
+      - entry-exit-planning
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-strategy
+    environment: production
+
+  - id: idr-p1
+    name: IDR_P1 Investment Decision Engine
+    version: 1.0.0
+    prompt_version: "1.0.0"
+    role: decision
+    enabled: true
+    responsibility:
+      - investment_decision_analysis
+      - conflict_resolution
+      - risk_controls
+      - final_recommendation
+    inputs:
+      - global_macro_analysis
+      - trader_expert_analysis
+    outputs:
+      - investment_recommendation
+      - disagreement_analysis
+      - risk_adjusted_recommendation
+    dependencies:
+      - trader-expert
+    output_schema: standard-agent-report-v1
+    model_config_ref: idr-p1-v1.0
+    skills:
+      - investment-decision-analysis
+      - conflict-resolution
+      - risk-gate-enforcement
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: investment-committee
+    environment: production
+
+  - id: tava-p1
+    name: TAVA_P1 Independent Verification Agent
+    version: 1.0.0
+    prompt_version: "1.0.0"
+    role: independent_verifier
+    enabled: true
+    responsibility:
+      - independent_verification
+      - evidence_source_verification
+      - calculation_and_freshness_checks
+      - logic_and_assumption_verification
+      - publication_gate
+    inputs:
+      - original_evidence
+      - global_macro_report
+      - trader_expert_report
+      - investment_recommendation
+    outputs:
+      - verification_verdict
+      - verification_score
+      - blocking_reasons
+    dependencies:
+      - idr-p1
+    output_schema: standard-agent-report-v1
+    model_config_ref: tava-p1-v1.0
+    skills:
+      - evidence-verification
+      - calculation-verification
+      - data-freshness-audit
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 1
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: verification-office
+    environment: production
+
+  - id: self-reinforcement-evaluator
+    name: Self-Reinforcement Learning Evaluator
+    version: 1.0.0
+    prompt_version: "1.0.0"
+    role: evaluator
+    enabled: true
+    responsibility:
+      - independent_agent_quality_evaluation
+      - weakness_detection
+      - historical_comparison
+      - improvement_proposals
+      - regression_test_recommendations
+    inputs:
+      - all_agent_results
+      - execution_records
+      - historical_evaluations
+    outputs:
+      - agent_quality_evaluations
+      - improvement_suggestions
+      - regression_test_recommendations
+    dependencies:
+      - tava-p1
+    output_schema: standard-agent-report-v1
+    model_config_ref: eval-v1.0
+    skills:
+      - independent-quality-evaluation
+      - weakness-detection
+      - improvement-planning
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 1
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - read_events
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: quality-assurance
+    environment: production
+
+  - id: management-agent
+    name: Trading-MAMF Management Agent
+    version: 1.1.0
+    prompt_version: "1.1.0"
+    role: report
+    enabled: true
+    responsibility:
+      - orchestration_summary
+      - consolidated_round_report
+      - improvement_task_generation
+      - next_round_proposal
+      - human_approval_request
+    inputs:
+      - all_agent_results
+      - evaluations
+      - improvement_suggestions
+    outputs:
+      - trading_analysis_round_report
+      - improvement_tasks
+      - next_round_proposal
+    dependencies:
+      - self-reinforcement-evaluator
+    output_schema: standard-agent-report-v1
+    model_config_ref: manager-v1.1
+    skills:
+      - orchestration-summary
+      - consolidated-reporting
+      - next-round-planning
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 1
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: management-office
+    environment: production

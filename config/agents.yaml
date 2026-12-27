@@ -1,0 +1,372 @@
+version: "1.0"
+
+framework:
+  name: trading-mamf
+  version: 1.0.0
+  phase: P1
+  timezone: UTC
+  frequency: daily
+  market_scope: global
+  execution_mode: recommendation_only
+  workflow: daily-trading-run
+
+agents:
+  - id: macro-analysis
+    name: Macro Analysis Agent
+    version: 1.0.0
+    role: specialist
+    enabled: true
+    responsibility:
+      - economic_cycle
+      - inflation
+      - central_banks
+      - geopolitics
+    inputs:
+      - global_market_snapshot
+    outputs:
+      - macro_findings
+      - macro_risks
+      - macro_confidence
+    dependencies: []
+    output_schema: specialist-output-v1
+    model_config_ref: models/macro-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-platform
+    environment: production
+
+  - id: liquidity-analysis
+    name: Liquidity Analysis Agent
+    version: 1.0.0
+    role: specialist
+    enabled: true
+    responsibility:
+      - usd_liquidity
+      - central_bank_balance_sheets
+      - capital_flows
+    inputs:
+      - global_market_snapshot
+      - liquidity_data
+    outputs:
+      - liquidity_findings
+      - liquidity_risks
+      - liquidity_confidence
+    dependencies: []
+    output_schema: specialist-output-v1
+    model_config_ref: models/liquidity-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-platform
+    environment: production
+
+  - id: bond-analysis
+    name: Bond Analysis Agent
+    version: 1.0.0
+    role: specialist
+    enabled: true
+    responsibility:
+      - yield_curve
+      - real_yields
+      - credit_spreads
+    inputs:
+      - global_market_snapshot
+      - bond_data
+    outputs:
+      - bond_findings
+      - bond_risks
+      - bond_confidence
+    dependencies: []
+    output_schema: specialist-output-v1
+    model_config_ref: models/bond-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-platform
+    environment: production
+
+  - id: equity-analysis
+    name: Equity Analysis Agent
+    version: 1.0.0
+    role: specialist
+    enabled: true
+    responsibility:
+      - stocks
+      - etfs
+      - sectors
+      - valuations
+    inputs:
+      - global_market_snapshot
+      - equity_data
+    outputs:
+      - equity_findings
+      - equity_risks
+      - equity_confidence
+    dependencies: []
+    output_schema: specialist-output-v1
+    model_config_ref: models/equity-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-platform
+    environment: production
+
+  - id: technical-analysis
+    name: Technical Analysis Agent
+    version: 1.0.0
+    role: specialist
+    enabled: true
+    responsibility:
+      - trend
+      - momentum
+      - support_resistance
+    inputs:
+      - global_market_snapshot
+      - price_history
+    outputs:
+      - technical_findings
+      - technical_risks
+      - technical_confidence
+    dependencies: []
+    output_schema: specialist-output-v1
+    model_config_ref: models/technical-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_market_data
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+    owner: trading-platform
+    environment: production
+
+  - id: risk-analysis
+    name: Risk Analysis Agent
+    version: 1.0.0
+    role: risk_gate
+    enabled: true
+    responsibility:
+      - portfolio_risk
+      - drawdown_analysis
+      - position_sizing
+      - stress_testing
+      - risk_veto
+    inputs:
+      - specialist_outputs
+      - portfolio_snapshot
+    outputs:
+      - risk_verdict
+      - risk_findings
+    dependencies:
+      - macro-analysis
+      - liquidity-analysis
+      - bond-analysis
+      - equity-analysis
+      - technical-analysis
+    output_schema: risk-output-v1
+    model_config_ref: models/risk-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: risk-management
+    environment: production
+
+  - id: investment-decision
+    name: Investment Decision Engine (IDR)
+    version: 1.0.0
+    role: decision
+    enabled: true
+    responsibility:
+      - conflict_resolution
+      - recommendation_synthesis
+      - decision_audit
+    inputs:
+      - specialist_outputs
+      - risk_verdict
+    outputs:
+      - investment_recommendation
+      - disagreement_record
+    dependencies:
+      - macro-analysis
+      - liquidity-analysis
+      - bond-analysis
+      - equity-analysis
+      - technical-analysis
+      - risk-analysis
+    output_schema: decision-output-v1
+    model_config_ref: models/idr-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 2
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: investment-committee
+    environment: production
+
+  - id: tava-auditor
+    name: TAVA Independent Verification Agent
+    version: 1.0.0
+    role: independent_verifier
+    enabled: true
+    responsibility:
+      - independent_verification
+      - evidence_audit
+      - release_gate
+    inputs:
+      - specialist_outputs
+      - investment_recommendation
+      - risk_verdict
+    outputs:
+      - verification_verdict
+      - verification_score
+    dependencies:
+      - investment-decision
+      - risk-analysis
+    output_schema: verification-output-v1
+    model_config_ref: models/tava-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 1
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: verification-office
+    environment: production
+
+  - id: research-report
+    name: Research Report Agent
+    version: 1.0.0
+    role: report
+    enabled: true
+    responsibility:
+      - research_report
+      - human_readable_decision_package
+    inputs:
+      - specialist_outputs
+      - investment_recommendation
+      - verification_verdict
+    outputs:
+      - research_report
+    dependencies:
+      - investment-decision
+      - tava-auditor
+    output_schema: report-output-v1
+    model_config_ref: models/report-v1
+    execution:
+      mode: scheduled
+      frequency: daily
+      timeout_seconds: 300
+      max_retries: 1
+      retry_backoff_seconds: 10
+    governance:
+      require_validation: true
+      allow_self_modification: false
+      allowed_tools:
+        - read_shared_results
+        - write_result
+      forbidden_operations:
+        - assign_tasks
+        - modify_agent
+        - broker_execution
+        - approve_deployment
+    owner: investment-committee
+    environment: production

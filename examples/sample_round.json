@@ -1,0 +1,415 @@
+{
+  "run_id": "TR-20261227-001",
+  "run_timestamp": "2026-12-27T10:00:00Z",
+  "workflow_id": "trading-analysis-round",
+  "idempotency_key": "TR-20261227-001",
+  "market_date": "2026-12-27",
+  "as_of": "2026-12-27T00:00:00Z",
+  "default_input_ref": "inputs/market-snapshot.json",
+  "agent_input_refs": {
+    "global-macro-analysis": "inputs/market-snapshot.json",
+    "trader-expert": "inputs/macro-report.json",
+    "idr-p1": "inputs/decision-package.json",
+    "tava-p1": "inputs/verification-package.json",
+    "self-reinforcement-evaluator": "inputs/evaluation-package.json",
+    "management-agent": "inputs/management-package.json"
+  },
+  "inputs": {
+    "inputs/market-snapshot.json": {
+      "as_of": "2026-12-27T00:00:00Z",
+      "kind": "immutable_market_data_snapshot",
+      "indicators": {
+        "global_growth": "stabilizing",
+        "usd_liquidity": "neutral",
+        "equity_trend": "constructive",
+        "some_market_indicator": "stale"
+      }
+    },
+    "inputs/macro-report.json": {
+      "as_of": "2026-12-27T10:00:42Z",
+      "kind": "upstream_report_reference",
+      "source_agent": "global-macro-analysis"
+    },
+    "inputs/trader-report.json": {
+      "as_of": "2026-12-27T10:01:13Z",
+      "kind": "upstream_report_reference",
+      "source_agent": "trader-expert"
+    },
+    "inputs/decision-package.json": {
+      "as_of": "2026-12-27T10:01:38Z",
+      "kind": "shared_evidence_package"
+    },
+    "inputs/verification-package.json": {
+      "as_of": "2026-12-27T10:02:06Z",
+      "kind": "verification_package"
+    },
+    "inputs/evaluation-package.json": {
+      "as_of": "2026-12-27T10:02:42Z",
+      "kind": "evaluation_package"
+    },
+    "inputs/management-package.json": {
+      "as_of": "2026-12-27T10:03:02Z",
+      "kind": "management_consolidation_package"
+    }
+  },
+  "data_validation": {
+    "status": "CONDITIONAL",
+    "as_of": "2026-12-27T00:00:00Z",
+    "critical_missing": [],
+    "stale_sources": ["some_market_indicator"],
+    "degraded_sources": [],
+    "critical_stale": false,
+    "sources": [
+      { "name": "market_snapshot", "freshness": "CONDITIONAL", "note": "some_market_indicator is stale" },
+      { "name": "macro_data", "freshness": "OK" },
+      { "name": "trader_scenarios", "freshness": "OK" }
+    ]
+  },
+  "execution": {
+    "global-macro-analysis": { "duration_ms": 42000, "token_usage": 4200, "timeout_attempts": 0, "unavailable": false },
+    "trader-expert": { "duration_ms": 31000, "token_usage": 3200, "timeout_attempts": 0, "unavailable": false },
+    "idr-p1": { "duration_ms": 25000, "token_usage": 2600, "timeout_attempts": 0, "unavailable": false },
+    "tava-p1": { "duration_ms": 28000, "token_usage": 3000, "timeout_attempts": 0, "unavailable": false },
+    "self-reinforcement-evaluator": { "duration_ms": 36000, "token_usage": 3800, "timeout_attempts": 0, "unavailable": false },
+    "management-agent": { "duration_ms": 20000, "token_usage": 2200, "timeout_attempts": 0, "unavailable": false }
+  },
+  "agent_results": {
+    "global-macro-analysis": {
+      "agent_id": "global-macro-analysis",
+      "agent_version": "1.2.0",
+      "model": "macro-v1.2",
+      "prompt_version": "1.2.0",
+      "skills_used": [
+        { "skill_id": "macro-cross-asset-analysis", "skill_version": "1.2.0", "invocation_status": "EXECUTED" },
+        "liquidity-analysis",
+        "geopolitical-risk-review"
+      ],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/market-snapshot.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Global macro outlook is neutral/mixed: growth is stabilizing, USD liquidity is neutral and cross-asset trends are constructive outside stale indicator coverage.",
+        "outlook": "neutral/mixed",
+        "direction": "neutral",
+        "findings": [
+          { "statement": "Global growth momentum is stabilizing but not accelerating.", "evidence_ref": "inputs/market-snapshot.json#indicators.global_growth" },
+          { "statement": "USD liquidity conditions are neutral with stable cross-asset trends.", "evidence_ref": "inputs/market-snapshot.json#indicators.usd_liquidity" }
+        ],
+        "risks": ["Non-US macro coverage is incomplete and could hide regional slowdowns."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "summary": "Stay diversified and keep risk moderate until missing non-US coverage is filled.",
+        "proposed_actions": ["Monitor stale market indicator freshness", "Fill non-US macro coverage"]
+      },
+      "confidence": { "value": 0.82, "explanation": "High-quality macro inputs, reduced slightly for incomplete non-US coverage." },
+      "limitations": ["Two non-US regions have incomplete coverage."],
+      "issues": ["Non-US macro coverage is incomplete for two regions."],
+      "improvement_suggestions": ["Add country-level data completeness checks and confidence penalties for missing coverage."],
+      "evidence_refs": ["inputs/market-snapshot.json#indicators.global_growth", "inputs/market-snapshot.json#indicators.usd_liquidity"],
+      "started_at": "2026-12-27T10:00:00Z",
+      "completed_at": "2026-12-27T10:00:42Z"
+    },
+    "trader-expert": {
+      "agent_id": "trader-expert",
+      "agent_version": "1.0.0",
+      "model": "trader-v1.0",
+      "prompt_version": "1.0.0",
+      "skills_used": ["trading-scenario-design", "risk-reward-assessment", "entry-exit-planning"],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/market-snapshot.json", "inputs/macro-report.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Opportunities identified in global equities and gold, subject to moderate risk conditions and clearer invalidation criteria.",
+        "direction": "neutral",
+        "scenarios": [
+          { "scenario": "Constructive equity continuation", "direction": "bullish", "instruments": ["global_equities"], "entry": "on confirmed trend support", "exit": "at resistance target", "invalidation": "trend support break" }
+        ],
+        "findings": [
+          { "statement": "Constructive equity trend supports moderate opportunity under neutral macro conditions.", "evidence_ref": "inputs/market-snapshot.json#indicators.equity_trend" },
+          { "statement": "Risk/reward is asymmetric without explicit invalidation criteria.", "evidence_ref": "inputs/macro-report.json#advice" }
+        ],
+        "risks": ["Scenario invalidation conditions are not consistently documented."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "summary": "Keep scenario-based exposure moderate and define exit and invalidation conditions before acting.",
+        "proposed_actions": ["Track equity trend support", "Define scenario invalidation criteria"]
+      },
+      "confidence": { "value": 0.78, "explanation": "Scenario evidence is reasonable but invalidation criteria are inconsistent." },
+      "limitations": ["Scenario conditions depend on uncertain macro transmission."],
+      "issues": ["Trading scenarios do not consistently explain invalidation conditions."],
+      "improvement_suggestions": ["Require entry assumptions, exit conditions and scenario invalidation criteria."],
+      "evidence_refs": ["inputs/market-snapshot.json#indicators.equity_trend", "inputs/macro-report.json#advice"],
+      "started_at": "2026-12-27T10:00:42Z",
+      "completed_at": "2026-12-27T10:01:13Z"
+    },
+    "idr-p1": {
+      "agent_id": "idr-p1",
+      "agent_version": "1.0.0",
+      "model": "idr-p1-v1.0",
+      "prompt_version": "1.0.0",
+      "skills_used": ["investment-decision-analysis", "conflict-resolution", "risk-gate-enforcement"],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/decision-package.json", "inputs/macro-report.json", "inputs/trader-report.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Independent risk-adjusted recommendation is a moderate BUY in global equities, subject to data-freshness qualification and human approval.",
+        "direction": "bullish",
+        "recommendation": {
+          "action": "BUY",
+          "summary": "Proposed moderate increase in global equities, subject to human approval and data-freshness disclosure.",
+          "assets": ["global_equities"],
+          "confidence": 0.76
+        },
+        "disagreements": [],
+        "findings": [
+          { "statement": "Macro, liquidity and scenario evidence broadly support a moderate risk allocation.", "evidence_ref": "inputs/decision-package.json#signal_alignment" },
+          { "statement": "Risk controls keep the recommendation moderate while stale data is qualified.", "evidence_ref": "inputs/decision-package.json#risk_controls" }
+        ],
+        "risks": ["Recommendation may change if stale market data invalidates the constructive trend."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "action": "BUY",
+        "summary": "Moderate risk-adjusted allocation with explicit data-freshness qualification.",
+        "proposed_actions": ["Disclose stale data qualification", "Require human release approval"]
+      },
+      "confidence": { "value": 0.8, "explanation": "Aligned macro and scenario evidence, moderated by conditional verification." },
+      "limitations": ["Recommendation depends on stale market indicator resolution."],
+      "issues": [],
+      "improvement_suggestions": [],
+      "evidence_refs": ["inputs/decision-package.json#signal_alignment", "inputs/decision-package.json#risk_controls"],
+      "started_at": "2026-12-27T10:01:13Z",
+      "completed_at": "2026-12-27T10:01:38Z"
+    },
+    "tava-p1": {
+      "agent_id": "tava-p1",
+      "agent_version": "1.0.0",
+      "model": "tava-p1-v1.0",
+      "prompt_version": "1.0.0",
+      "skills_used": ["evidence-verification", "calculation-verification", "data-freshness-audit"],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/verification-package.json", "inputs/market-snapshot.json", "inputs/macro-report.json", "inputs/trader-report.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Independent verification returned CONDITIONAL because some market data is stale and the final report needs a data-freshness qualification before publication.",
+        "verification": {
+          "status": "CONDITIONAL",
+          "score": 88.0,
+          "report_ref": "inputs/verification-package.json#report"
+        },
+        "findings": [
+          { "statement": "Evidence references are present and traceable across reports.", "evidence_ref": "inputs/verification-package.json#evidence" },
+          { "statement": "Some market data is stale and requires a publication qualification.", "evidence_ref": "inputs/market-snapshot.json#indicators.some_market_indicator" }
+        ],
+        "risks": ["Publication without a freshness qualification would overstate evidence confidence."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "verdict": "CONDITIONAL",
+        "summary": "Qualify the final report with the stale-data limitation before human release approval."
+      },
+      "confidence": { "value": 0.86, "explanation": "Verification coverage is good; conditional verdict follows from stale data." },
+      "limitations": ["Verification depends on the supplied immutable market snapshot."],
+      "issues": ["Some market data is stale; final report needs a data-freshness qualification before publication."],
+      "improvement_suggestions": ["Add regression tests for stale and incomplete data freshness checks."],
+      "evidence_refs": ["inputs/verification-package.json#evidence", "inputs/market-snapshot.json#indicators.some_market_indicator"],
+      "started_at": "2026-12-27T10:01:38Z",
+      "completed_at": "2026-12-27T10:02:06Z"
+    },
+    "self-reinforcement-evaluator": {
+      "agent_id": "self-reinforcement-evaluator",
+      "agent_version": "1.0.0",
+      "model": "eval-v1.0",
+      "prompt_version": "1.0.0",
+      "skills_used": ["independent-quality-evaluation", "weakness-detection", "improvement-planning"],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/evaluation-package.json", "inputs/macro-report.json", "inputs/trader-report.json", "inputs/decision-package.json", "inputs/verification-package.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Independent quality evaluation completed with scores for all Agents; three recurring weaknesses identified and improvement tasks proposed.",
+        "agent_evaluations": [
+          {
+            "agent_id": "global-macro-analysis",
+            "agent_version": "1.2.0",
+            "quality_score": 82,
+            "assessment": "Good",
+            "main_issue": "Data coverage",
+            "weaknesses": ["Non-US macro coverage is incomplete for two regions."],
+            "improvement_suggestions": ["Add country-level data completeness checks and confidence penalties for missing coverage."]
+          },
+          {
+            "agent_id": "trader-expert",
+            "agent_version": "1.0.0",
+            "quality_score": 74,
+            "assessment": "Needs work",
+            "main_issue": "Scenario conditions",
+            "weaknesses": ["Trading scenarios do not consistently explain invalidation conditions."],
+            "improvement_suggestions": ["Require entry assumptions, exit conditions and scenario invalidation criteria."]
+          },
+          {
+            "agent_id": "idr-p1",
+            "agent_version": "1.0.0",
+            "quality_score": 86,
+            "assessment": "Good",
+            "main_issue": "None identified",
+            "weaknesses": [],
+            "improvement_suggestions": []
+          },
+          {
+            "agent_id": "tava-p1",
+            "agent_version": "1.0.0",
+            "quality_score": 85,
+            "assessment": "Conditional",
+            "main_issue": "Evidence freshness",
+            "weaknesses": ["Some market data is stale; final report needs a data-freshness qualification before publication."],
+            "improvement_suggestions": ["Add regression tests for stale and incomplete data freshness checks."]
+          },
+          {
+            "agent_id": "management-agent",
+            "agent_version": "1.1.0",
+            "quality_score": 84,
+            "assessment": "Good",
+            "main_issue": "More historical benchmarks",
+            "weaknesses": [],
+            "improvement_suggestions": ["Expand historical round comparison benchmarks in the next round."]
+          }
+        ],
+        "comparison_with_previous": "Baseline round: no previous round available; current round is stored as the baseline.",
+        "findings": [
+          { "statement": "Inline issues are evidence-linked and scores cover all participating Agents.", "evidence_ref": "inputs/evaluation-package.json#quality_evaluation" },
+          { "statement": "Evaluator used independent checks and cross-Agent comparison rather than self-reporting.", "evidence_ref": "inputs/evaluation-package.json#independent_review" }
+        ],
+        "risks": ["Historical benchmark coverage is limited in the first round."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "summary": "Prioritize trader scenario invalidation criteria (P1), macro coverage checks (P2) and TAVA freshness regression tests (P2)."
+      },
+      "confidence": { "value": 0.85, "explanation": "Assessment uses independent deterministic checks and all Agent outputs." },
+      "limitations": ["Only one historical round is available for comparison."],
+      "issues": [],
+      "improvement_suggestions": [
+        "Add country-level data completeness checks and confidence penalties for missing coverage.",
+        "Require entry assumptions, exit conditions and scenario invalidation criteria.",
+        "Add regression tests for stale and incomplete data freshness checks."
+      ],
+      "evidence_refs": ["inputs/evaluation-package.json#quality_evaluation", "inputs/evaluation-package.json#independent_review"],
+      "started_at": "2026-12-27T10:02:06Z",
+      "completed_at": "2026-12-27T10:02:42Z"
+    },
+    "management-agent": {
+      "agent_id": "management-agent",
+      "agent_version": "1.1.0",
+      "model": "manager-v1.1",
+      "prompt_version": "1.1.0",
+      "skills_used": ["orchestration-summary", "consolidated-reporting", "next-round-planning"],
+      "workflow_id": "trading-analysis-round",
+      "input_refs": ["inputs/management-package.json", "inputs/macro-report.json", "inputs/trader-report.json", "inputs/decision-package.json", "inputs/verification-package.json", "inputs/evaluation-package.json"],
+      "execution_status": "success",
+      "result": {
+        "summary": "Trading analysis round TR-20261227-001 is consolidated for human approval with a CONDITIONAL overall assessment and three improvement tasks.",
+        "report": {
+          "round": "TR-20261227-001",
+          "overall_assessment": "CONDITIONAL",
+          "investment_analysis": {
+            "macro_outlook": "Neutral / mixed",
+            "trader_expert": "Opportunities identified, subject to risk conditions",
+            "idr": "Independent moderate BUY recommendation with disagreement analysis",
+            "tava": "Conditional verification: stale market data requires qualification",
+            "evaluator": "Good quality findings with improvement tasks proposed"
+          },
+          "agent_performance": [
+            { "agent": "Global Macro", "assessment": "Good", "main_issue": "Data coverage" },
+            { "agent": "Trader Expert", "assessment": "Needs work", "main_issue": "Scenario conditions" },
+            { "agent": "IDR_P1", "assessment": "Good", "main_issue": "None identified" },
+            { "agent": "TAVA_P1", "assessment": "Conditional", "main_issue": "Evidence freshness" },
+            { "agent": "Evaluator", "assessment": "Good", "main_issue": "More historical benchmarks" }
+          ],
+          "improvement_tasks": [
+            "Improve macro data coverage.",
+            "Add trading scenario invalidation criteria.",
+            "Expand TAVA freshness regression tests."
+          ],
+          "next_round_proposal": {
+            "status": "PREPARED_AWAITING_HUMAN_APPROVAL",
+            "proposed_actions": [
+              "Re-run macro analysis using updated market data.",
+              "Re-evaluate trading scenarios.",
+              "Verify the changes against the previous round.",
+              "Compare Agent performance against the previous baseline."
+            ],
+            "requires_human_approval": true
+          },
+          "waiting_for_approval": true
+        },
+        "next_round_proposal": {
+          "status": "PREPARED_AWAITING_HUMAN_APPROVAL",
+          "proposed_actions": [
+            "Re-run macro analysis using updated market data.",
+            "Re-evaluate trading scenarios.",
+            "Verify the changes against the previous round.",
+            "Compare Agent performance against the previous baseline."
+          ],
+          "requires_human_approval": true
+        },
+        "improvement_tasks": [
+          {
+            "agent_id": "global-macro-analysis",
+            "priority": "P2",
+            "category": "Data / Skill",
+            "problem": "Non-US macro coverage is incomplete for two regions.",
+            "evidence": ["inputs/market-snapshot.json#indicators.global_growth"],
+            "root_cause": "Macro data pipeline does not enforce country-level coverage checks.",
+            "proposed_change": "Add country-level data completeness checks and confidence penalties for missing coverage.",
+            "acceptance_criteria": ["Country-level coverage checks are enforced.", "Missing coverage reduces confidence explicitly."],
+            "regression_tests": ["Replay macro inputs with one missing non-US region and confirm confidence penalty."],
+            "expected_improvement": "Improve macro coverage completeness and evidence reliability."
+          },
+          {
+            "agent_id": "trader-expert",
+            "priority": "P1",
+            "category": "Prompt / Workflow",
+            "problem": "Trading scenarios do not consistently explain invalidation conditions.",
+            "evidence": ["inputs/macro-report.json#advice"],
+            "root_cause": "Scenario template lacks mandatory invalidation and exit fields.",
+            "proposed_change": "Require entry assumptions, exit conditions and scenario invalidation criteria.",
+            "acceptance_criteria": ["Every scenario contains entry, exit and invalidation conditions.", "Evaluator scenario-condition check passes."],
+            "regression_tests": ["Replay historical scenario cases and require explicit invalidation criteria."],
+            "expected_improvement": "Increase trader scenario completeness and decision usefulness."
+          },
+          {
+            "agent_id": "tava-p1",
+            "priority": "P2",
+            "category": "Test / Code",
+            "problem": "Some market data is stale; final report needs a data-freshness qualification before publication.",
+            "evidence": ["inputs/market-snapshot.json#indicators.some_market_indicator"],
+            "root_cause": "Historical data freshness regression coverage is insufficient for stale sources.",
+            "proposed_change": "Add regression tests for stale and incomplete data freshness checks.",
+            "acceptance_criteria": ["Stale and incomplete data freshness regression tests exist and pass.", "TAVA returns CONDITIONAL or FAIL for stale critical data."],
+            "regression_tests": ["Add stale indicator fixture and incomplete-source fixture to TAVA test suite."],
+            "expected_improvement": "Improve TAVA verification reliability for data freshness issues."
+          }
+        ],
+        "findings": [
+          { "statement": "All five analysis and evaluation Agents completed and were consolidated into one round report.", "evidence_ref": "inputs/management-package.json#consolidation" },
+          { "statement": "Three improvement tasks are linked to identified Agent issues and require human approval.", "evidence_ref": "inputs/management-package.json#improvement_tasks" }
+        ],
+        "risks": ["Next round must not start until the human controller approves it."],
+        "data_quality": { "status": "OK", "as_of": "2026-12-27T00:00:00Z", "critical": false }
+      },
+      "advice": {
+        "summary": "Review the round report and improvement tasks, then approve or reject the next round proposal.",
+        "proposed_actions": ["Wait for human approval before starting the next round"]
+      },
+      "confidence": { "value": 0.82, "explanation": "Consolidation covers all Agent outputs, TAVA conditional verification and evaluator findings." },
+      "limitations": ["Overall assessment is CONDITIONAL pending human review of stale data qualification."],
+      "issues": [],
+      "improvement_suggestions": [],
+      "evidence_refs": ["inputs/management-package.json#consolidation", "inputs/management-package.json#improvement_tasks"],
+      "started_at": "2026-12-27T10:02:42Z",
+      "completed_at": "2026-12-27T10:03:02Z"
+    }
+  }
+}

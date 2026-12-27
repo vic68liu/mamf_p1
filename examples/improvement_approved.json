@@ -1,0 +1,41 @@
+{
+  "proposal_id": "IMP-20261226-001",
+  "proposal_timestamp": "2026-12-26T09:00:00Z",
+  "agent_id": "macro-analysis",
+  "from_version": "1.0.0",
+  "to_version": "1.0.1",
+  "author": "improvement-agent",
+  "author_role": "improvement",
+  "target": "prompt",
+  "priority": "medium",
+  "category": "Prompt improvement",
+  "summary": "Clarify macro evidence citation rules so every conclusion references dated observations.",
+  "problem": "Macro conclusions occasionally omit observation dates when citing indicators.",
+  "evidence": [
+    "Evaluation finding EMPTY_FINDINGS in two historical evaluation cases.",
+    "TAVA CONDITIONAL review flagged missing observation dates."
+  ],
+  "root_cause": "Prompt instructions do not require a dated source reference on every statement.",
+  "proposed_solution": "Update macro prompt to require observation date and source on every conclusion.",
+  "expected_improvement": "Raise evidence traceability and completeness scores above baseline with no regression.",
+  "changes": [
+    "Require observation date and source on every macro statement.",
+    "Add explicit limitation disclosure requirement."
+  ],
+  "direct_production_edit": false,
+  "modifies_immutable_rule": false,
+  "benchmark": {
+    "passed": true,
+    "baseline_score": 86.0,
+    "candidate_score": 92.0,
+    "regression_tests": { "passed": true, "total": 20, "failed": 0 }
+  },
+  "shadow": {
+    "passed": true,
+    "baseline_score": 86.0,
+    "candidate_score": 92.0
+  },
+  "approvals": [
+    { "approver": "Jane Doe", "role": "human", "approved": true, "timestamp": "2026-12-26T09:30:00Z" }
+  ]
+}

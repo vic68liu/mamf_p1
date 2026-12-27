@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/agent.schema.json",
+  "title": "AgentDefinition",
+  "description": "Registered Agent definition and configuration. The registry is the single source of truth for all Agents.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "role",
+    "enabled",
+    "responsibility",
+    "dependencies",
+    "output_schema",
+    "model_config_ref",
+    "execution",
+    "governance",
+    "owner"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "role": {
+      "type": "string",
+      "enum": ["specialist", "risk_gate", "decision", "independent_verifier", "report"]
+    },
+    "enabled": { "type": "boolean" },
+    "responsibility": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "inputs": { "type": "array", "items": { "type": "string" } },
+    "outputs": { "type": "array", "items": { "type": "string" } },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "output_schema": { "type": "string", "minLength": 1 },
+    "model_config_ref": { "type": "string", "minLength": 1 },
+    "prompt_version": { "type": "string", "minLength": 1 },
+    "skills": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "execution": {
+      "type": "object",
+      "required": ["mode", "timeout_seconds", "max_retries", "retry_backoff_seconds"],
+      "properties": {
+        "mode": { "type": "string" },
+        "frequency": { "type": "string" },
+        "timeout_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "max_retries": { "type": "integer", "minimum": 0 },
+        "retry_backoff_seconds": { "type": "number", "minimum": 0 }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "required": ["require_validation", "allow_self_modification", "allowed_tools"],
+      "properties": {
+        "require_validation": { "type": "boolean" },
+        "allow_self_modification": { "type": "boolean" },
+        "allowed_tools": { "type": "array", "items": { "type": "string" } },
+        "forbidden_operations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "owner": { "type": "string", "minLength": 1 },
+    "environment": { "type": "string" }
+  }
+}

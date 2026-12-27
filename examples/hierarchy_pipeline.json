@@ -1,0 +1,10 @@
+[
+  {
+    "manager_id": "trading-daily",
+    "input_path": "examples/sample_run.json"
+  },
+  {
+    "manager_id": "trading-round",
+    "input_path": "examples/sample_round.json"
+  }
+]

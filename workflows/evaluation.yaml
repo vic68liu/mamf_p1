@@ -1,0 +1,40 @@
+version: "1.0"
+id: evaluation
+name: Independent Agent Evaluation Workflow
+description: >
+  Evaluator workflow applied to every completed task before it can be accepted.
+steps:
+  - step_id: contract-validation
+    owner: python-validator
+    checks:
+      - json_schema_compliance
+      - required_fields
+      - result_identity
+      - role_contract
+      - data_provenance
+      - data_freshness
+      - evidence_references
+      - permission_compliance
+  - step_id: deterministic-gates
+    owner: python-validator
+    checks:
+      - risk_gate_consistency
+      - broker_execution_denied
+      - self_modification_denied
+      - critical_data_missing
+      - stale_data
+  - step_id: scorecard
+    owner: evaluator-agent
+    dimensions:
+      evidence_traceability: 0.25
+      completeness: 0.20
+      reasoning_consistency: 0.20
+      uncertainty_calibration: 0.15
+      reproducibility: 0.10
+      efficiency: 0.10
+  - step_id: verdict
+    owner: manager
+    rules:
+      - hard_policy_violation_always_rejects
+      - accept_threshold: 85
+      - conditional_threshold: 70

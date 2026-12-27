@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/agent-report.schema.json",
+  "title": "StandardAgentReport",
+  "description": "Standard report contract required for every Agent execution in the Trading-MAMF V1.1 orchestrated round workflow. Domain-specific details live in result/advice while common execution provenance is uniform.",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "agent_version",
+    "model",
+    "prompt_version",
+    "skills_used",
+    "workflow_id",
+    "input_refs",
+    "execution_status",
+    "result",
+    "advice",
+    "confidence",
+    "limitations",
+    "issues",
+    "improvement_suggestions",
+    "evidence_refs",
+    "started_at",
+    "completed_at"
+  ],
+  "properties": {
+    "agent_id": { "type": "string", "minLength": 1 },
+    "agent_version": { "type": "string", "minLength": 1 },
+    "model": { "type": "string", "minLength": 1 },
+    "prompt_version": { "type": "string", "minLength": 1 },
+    "skills_used": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          {
+            "type": "object",
+            "required": ["skill_id", "invocation_status"],
+            "properties": {
+              "skill_id": { "type": "string", "minLength": 1 },
+              "skill_version": { "type": "string" },
+              "invocation_status": { "type": "string" },
+              "input_ref": { "type": "string" },
+              "output_ref": { "type": "string" },
+              "started_at": { "type": "string" },
+              "completed_at": { "type": "string" }
+            }
+          }
+        ]
+      }
+    },
+    "workflow_id": { "type": "string", "minLength": 1 },
+    "input_refs": { "type": "array", "items": { "type": "string" } },
+    "execution_status": {
+      "type": "string",
+      "enum": ["success", "partial", "failed", "blocked", "Success", "Partial", "Failed", "Blocked"]
+    },
+    "result": {},
+    "advice": {},
+    "confidence": {
+      "oneOf": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        {
+          "type": "object",
+          "required": ["value"],
+          "properties": {
+            "value": { "type": "number", "minimum": 0, "maximum": 1 },
+            "explanation": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "limitations": { "type": "array", "items": {} },
+    "issues": { "type": "array", "items": {} },
+    "improvement_suggestions": { "type": "array", "items": {} },
+    "evidence_refs": { "type": "array", "items": {} },
+    "started_at": { "type": "string" },
+    "completed_at": { "type": "string" }
+  },
+  "additionalProperties": true
+}

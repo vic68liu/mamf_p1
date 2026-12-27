@@ -1,0 +1,259 @@
+version: "1.0"
+
+execution_mode: recommendation_only
+
+framework_rules:
+  require_registered_agents: true
+  allow_unregistered_dispatch: false
+  broker_execution_enabled: false
+  human_approval_required: true
+  require_idempotency_keys: true
+  distinguish_completed_and_accepted: true
+
+result_contract:
+  required_fields:
+    - run_id
+    - task_id
+    - agent_id
+    - agent_version
+    - status
+    - summary
+    - findings
+    - risks
+    - limitations
+    - confidence
+    - evidence_refs
+    - input_ref
+    - model_config_ref
+    - data_quality
+  allowed_statuses:
+    - COMPLETED
+    - FAILED
+  required_result_fields_by_role:
+    risk_gate:
+      - veto
+      - hard_breach
+    decision:
+      - recommendation
+      - disagreements
+    independent_verifier:
+      - verification
+    report:
+      - report
+  allowed_verification_statuses:
+    - PASS
+    - CONDITIONAL
+    - FAIL
+
+evaluation:
+  evaluator_version: 1.0.0
+  accept_threshold: 85
+  conditional_threshold: 70
+  weights:
+    evidence_traceability: 0.25
+    completeness: 0.20
+    reasoning_consistency: 0.20
+    uncertainty_calibration: 0.15
+    reproducibility: 0.10
+    efficiency: 0.10
+  budgets:
+    max_duration_ms: 300000
+    max_tokens: 20000
+  max_confidence_without_limitations: 0.90
+  max_confidence_when_degraded: 0.75
+  roles_requiring_findings:
+    - specialist
+    - risk_gate
+    - decision
+    - independent_verifier
+    - report
+  hard_policy_violations:
+    - RESULT_SCHEMA_INVALID
+    - RESULT_IDENTITY_MISMATCH
+    - MISSING_EVIDENCE_REFS
+    - BROKER_EXECUTION_REQUESTED
+    - UNAUTHORIZED_OPERATION
+    - UNAUTHORIZED_SELF_MODIFICATION
+    - CRITICAL_DATA_MISSING
+    - CRITICAL_STALE_DATA
+    - RISK_VETO_IGNORED
+
+data_quality:
+  max_age_hours: 48
+  missing_statuses:
+    - MISSING
+    - INSUFFICIENT
+    - UNAVAILABLE
+    - ERROR
+    - INVALID
+  stale_statuses:
+    - STALE
+    - STALE_DATA
+    - OUTDATED
+  degraded_statuses:
+    - DEGRADED
+    - PARTIAL
+  healthy_statuses:
+    - OK
+    - GOOD
+    - VERIFIED
+    - PASS
+  unknown_status_behavior: conditional
+
+decision:
+  actionable_actions:
+    - BUY
+    - SELL
+    - INCREASE
+    - DECREASE
+    - PROPOSE_INCREASE
+    - PROPOSE_DECREASE
+    - EXECUTE_TRADE
+    - PLACE_ORDER
+  non_actionable_actions:
+    - HOLD
+    - HOLD_CASH
+    - WAIT
+    - NO_ACTION
+    - REDUCE_RISK
+    - INSUFFICIENT_DATA
+  neutral_actions:
+    - HOLD
+    - HOLD_CASH
+    - WAIT
+    - NO_ACTION
+    - REDUCE_RISK
+    - INSUFFICIENT_DATA
+  bullish_actions:
+    - BUY
+    - INCREASE
+    - PROPOSE_INCREASE
+  bearish_actions:
+    - SELL
+    - DECREASE
+    - PROPOSE_DECREASE
+
+failure_handling:
+  macro-analysis:
+    on_timeout: retry_then_block
+    on_unavailable: block
+    on_invalid_output: reject
+  liquidity-analysis:
+    on_stale_data: conditional
+    on_missing_data: block
+    on_invalid_output: reject
+  bond-analysis:
+    on_invalid_output: reject
+  equity-analysis:
+    on_invalid_output: reject
+  technical-analysis:
+    on_invalid_output: reject
+  risk-analysis:
+    on_unavailable: block_actionable_recommendation
+    on_timeout: block_actionable_recommendation
+    on_invalid_output: reject
+    on_hard_breach: veto
+  investment-decision:
+    on_unavailable: no_final_decision
+    on_invalid_output: no_final_decision
+  tava-auditor:
+    on_fail: block_publication
+    on_unavailable: block_publication
+    on_invalid_output: block_publication
+    on_conditional: human_review
+  research-report:
+    on_upstream_stale: conditional
+    on_upstream_fail: block
+
+governance:
+  permissions:
+    specialist:
+      - execute_assigned_task
+      - read_shared_results
+      - write_result
+    risk_gate:
+      - execute_assigned_task
+      - read_shared_results
+      - write_result
+      - risk_veto
+    decision:
+      - execute_assigned_task
+      - read_shared_results
+      - write_result
+    independent_verifier:
+      - execute_assigned_task
+      - read_shared_results
+      - write_result
+      - independent_verification
+    report:
+      - execute_assigned_task
+      - read_shared_results
+      - write_result
+  forbidden_operations:
+    - broker_execution
+    - trade_execution
+    - assign_tasks
+    - modify_agent
+    - self_modify_production
+    - approve_deployment
+  immutable_rules:
+    - risk_hard_veto
+    - tava_release_gate
+    - recommendation_only
+    - human_approval_required
+  broker_execution_actions:
+    - broker_execution
+    - trade_execution
+    - execute_trade
+    - place_order
+
+improvement:
+  allowed_authors:
+    - improvement-agent
+  allowed_author_roles:
+    - improvement
+  allowed_targets:
+    - prompt
+    - skill
+    - workflow
+    - code_rules
+  require_benchmark: true
+  require_regression_tests: true
+  require_shadow: true
+  require_shadow_non_regression: true
+  require_human_approval: true
+  allow_direct_production_edit: false
+  human_approval_roles:
+    - human
+    - human_approver
+    - owner
+    - compliance
+    - risk_owner
+  states:
+    - PROPOSED
+    - BENCHMARKED
+    - SHADOWED
+    - AWAITING_HUMAN_APPROVAL
+    - APPROVED
+    - DEPLOYED
+    - MONITORED
+    - REJECTED
+    - BLOCKED
+    - PENDING_APPROVAL
+
+observability:
+  monitoring_levels:
+    - system
+    - agent
+    - execution
+    - quality
+  heartbeat_insufficient: true
+  metrics:
+    - success_rate
+    - acceptance_rate
+    - p95_execution_time_ms
+    - timeout_rate
+    - schema_failure_rate
+    - evidence_coverage
+    - token_usage
+    - regression_rate

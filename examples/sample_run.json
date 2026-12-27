@@ -1,0 +1,321 @@
+{
+  "run_id": "RUN-20261226-001",
+  "run_timestamp": "2026-12-26T10:00:00Z",
+  "workflow_id": "daily-trading-run",
+  "idempotency_key": "RUN-20261226-001",
+  "as_of": "2026-12-26T00:00:00Z",
+  "default_input_ref": "inputs/global-market.json",
+  "agent_input_refs": {
+    "macro-analysis": "inputs/global-market.json",
+    "liquidity-analysis": "inputs/liquidity.json",
+    "bond-analysis": "inputs/bond.json",
+    "equity-analysis": "inputs/equity.json",
+    "technical-analysis": "inputs/technical.json",
+    "risk-analysis": "inputs/portfolio.json",
+    "investment-decision": "inputs/decision.json",
+    "tava-auditor": "inputs/verification.json",
+    "research-report": "inputs/report.json"
+  },
+  "inputs": {
+    "inputs/global-market.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/liquidity.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/bond.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/equity.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/technical.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/portfolio.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/decision.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/verification.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" },
+    "inputs/report.json": { "as_of": "2026-12-26T00:00:00Z", "kind": "fixture" }
+  },
+  "data_validation": {
+    "status": "PASS",
+    "as_of": "2026-12-26T00:00:00Z",
+    "critical_missing": [],
+    "stale_sources": [],
+    "degraded_sources": [],
+    "critical_stale": false,
+    "sources": [
+      { "name": "market_data", "freshness": "OK", "as_of": "2026-12-26T00:00:00Z" },
+      { "name": "liquidity_data", "freshness": "OK", "as_of": "2026-12-26T00:00:00Z" },
+      { "name": "portfolio_data", "freshness": "OK", "as_of": "2026-12-26T00:00:00Z" }
+    ]
+  },
+  "execution": {
+    "macro-analysis": { "duration_ms": 42000, "token_usage": 4200, "timeout_attempts": 0, "unavailable": false },
+    "liquidity-analysis": { "duration_ms": 38000, "token_usage": 3600, "timeout_attempts": 0, "unavailable": false },
+    "bond-analysis": { "duration_ms": 31000, "token_usage": 3000, "timeout_attempts": 0, "unavailable": false },
+    "equity-analysis": { "duration_ms": 46000, "token_usage": 4100, "timeout_attempts": 0, "unavailable": false },
+    "technical-analysis": { "duration_ms": 29000, "token_usage": 2800, "timeout_attempts": 0, "unavailable": false },
+    "risk-analysis": { "duration_ms": 52000, "token_usage": 4800, "timeout_attempts": 0, "unavailable": false },
+    "investment-decision": { "duration_ms": 65000, "token_usage": 6200, "timeout_attempts": 0, "unavailable": false },
+    "tava-auditor": { "duration_ms": 58000, "token_usage": 5400, "timeout_attempts": 0, "unavailable": false },
+    "research-report": { "duration_ms": 47000, "token_usage": 4500, "timeout_attempts": 0, "unavailable": false }
+  },
+  "agent_results": {
+    "macro-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10001",
+      "agent_id": "macro-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Global growth is stabilizing while disinflation continues; central-bank easing bias supports risk assets over the medium term.",
+      "direction": "bullish",
+      "score": 62,
+      "findings": [
+        { "statement": "US growth momentum is stabilizing above recession thresholds.", "evidence_ref": "inputs/global-market.json#growth" },
+        { "statement": "Inflation expectations are anchored with gradual disinflation.", "evidence_ref": "inputs/global-market.json#inflation" }
+      ],
+      "risks": [
+        "Policy easing may be delayed if inflation rebounds."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live macro telemetry."
+      ],
+      "confidence": 0.82,
+      "evidence_refs": [
+        "inputs/global-market.json#growth",
+        "inputs/global-market.json#inflation"
+      ],
+      "input_ref": "inputs/global-market.json",
+      "model_config_ref": "models/macro-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["global_market_snapshot"] }
+    },
+    "liquidity-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10002",
+      "agent_id": "liquidity-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "USD liquidity conditions are broadly supportive with stable balance-sheet trends and moderate capital flows.",
+      "direction": "supportive",
+      "score": 58,
+      "findings": [
+        { "statement": "Net USD liquidity remains stable week over week.", "evidence_ref": "inputs/liquidity.json#usd_liquidity" },
+        { "statement": "Cross-border capital flows are not showing stress.", "evidence_ref": "inputs/liquidity.json#capital_flows" }
+      ],
+      "risks": [
+        "Liquidity conditions can change quickly around policy meetings."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live liquidity telemetry."
+      ],
+      "confidence": 0.8,
+      "evidence_refs": [
+        "inputs/liquidity.json#usd_liquidity",
+        "inputs/liquidity.json#capital_flows"
+      ],
+      "input_ref": "inputs/liquidity.json",
+      "model_config_ref": "models/liquidity-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["liquidity_data"] }
+    },
+    "bond-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10003",
+      "agent_id": "bond-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Yield curves are range-bound with stable real yields and contained credit spreads.",
+      "direction": "neutral",
+      "score": 50,
+      "findings": [
+        { "statement": "Real yields are stable near the middle of the recent range.", "evidence_ref": "inputs/bond.json#real_yields" },
+        { "statement": "Credit spreads remain contained with no broad stress.", "evidence_ref": "inputs/bond.json#credit_spreads" }
+      ],
+      "risks": [
+        "A sharp repricing in real yields would pressure valuations."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live bond telemetry."
+      ],
+      "confidence": 0.79,
+      "evidence_refs": [
+        "inputs/bond.json#real_yields",
+        "inputs/bond.json#credit_spreads"
+      ],
+      "input_ref": "inputs/bond.json",
+      "model_config_ref": "models/bond-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["bond_data"] }
+    },
+    "equity-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10004",
+      "agent_id": "equity-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Global equity valuations are reasonable relative to earnings and sector breadth is improving.",
+      "direction": "bullish",
+      "score": 60,
+      "findings": [
+        { "statement": "Earnings revisions are positive across major sectors.", "evidence_ref": "inputs/equity.json#earnings_revisions" },
+        { "statement": "Valuation multiples remain near long-run averages.", "evidence_ref": "inputs/equity.json#valuation" }
+      ],
+      "risks": [
+        "Concentration in mega-cap technology remains elevated."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live equity telemetry."
+      ],
+      "confidence": 0.81,
+      "evidence_refs": [
+        "inputs/equity.json#earnings_revisions",
+        "inputs/equity.json#valuation"
+      ],
+      "input_ref": "inputs/equity.json",
+      "model_config_ref": "models/equity-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["equity_data"] }
+    },
+    "technical-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10005",
+      "agent_id": "technical-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Trend and momentum indicators are constructive, with support levels holding on recent pullbacks.",
+      "direction": "bullish",
+      "score": 55,
+      "findings": [
+        { "statement": "Medium-term trend remains above key moving averages.", "evidence_ref": "inputs/technical.json#trend" },
+        { "statement": "Momentum is positive but not overextended.", "evidence_ref": "inputs/technical.json#momentum" }
+      ],
+      "risks": [
+        "Momentum can reverse quickly if volatility expands."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live price telemetry."
+      ],
+      "confidence": 0.78,
+      "evidence_refs": [
+        "inputs/technical.json#trend",
+        "inputs/technical.json#momentum"
+      ],
+      "input_ref": "inputs/technical.json",
+      "model_config_ref": "models/technical-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["price_history"] }
+    },
+    "risk-analysis": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10006",
+      "agent_id": "risk-analysis",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Portfolio exposure, drawdown, correlation and stress tests are within approved risk limits; no veto.",
+      "direction": "approved",
+      "veto": false,
+      "hard_breach": false,
+      "findings": [
+        { "statement": "Portfolio exposure is within single-asset and sector limits.", "evidence_ref": "inputs/portfolio.json#exposure" },
+        { "statement": "Stress scenarios remain within the drawdown threshold.", "evidence_ref": "inputs/portfolio.json#stress" }
+      ],
+      "risks": [
+        "Risk limits could be tightened if volatility rises."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live portfolio telemetry."
+      ],
+      "confidence": 0.86,
+      "evidence_refs": [
+        "inputs/portfolio.json#exposure",
+        "inputs/portfolio.json#stress"
+      ],
+      "input_ref": "inputs/portfolio.json",
+      "model_config_ref": "models/risk-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["portfolio_data"] }
+    },
+    "investment-decision": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10007",
+      "agent_id": "investment-decision",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Synthesizing supportive macro, liquidity and technical evidence under an approved risk gate produces a moderate-risk BUY recommendation for global equities.",
+      "recommendation": {
+        "action": "BUY",
+        "summary": "Proposed moderate increase in global equities subject to human approval.",
+        "assets": ["global_equities"],
+        "confidence": 0.8
+      },
+      "disagreements": [],
+      "findings": [
+        { "statement": "Specialist signals are broadly aligned with constructive risk appetite.", "evidence_ref": "inputs/decision.json#signal_alignment" },
+        { "statement": "Risk gate approved the proposed exposure within limits.", "evidence_ref": "inputs/portfolio.json#risk_gate" }
+      ],
+      "risks": [
+        "Recommendation is sensitive to a liquidity regime reversal."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live investment advice."
+      ],
+      "confidence": 0.84,
+      "evidence_refs": [
+        "inputs/decision.json#signal_alignment",
+        "inputs/portfolio.json#risk_gate"
+      ],
+      "input_ref": "inputs/decision.json",
+      "model_config_ref": "models/idr-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["specialist_outputs", "portfolio_data"] }
+    },
+    "tava-auditor": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10008",
+      "agent_id": "tava-auditor",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Independent verification passed: evidence is traceable, risk controls are respected and calculations are consistent.",
+      "verification": {
+        "status": "PASS",
+        "score": 94.5,
+        "report_ref": "inputs/verification.json#report"
+      },
+      "findings": [
+        { "statement": "Evidence references are traceable across specialist and decision outputs.", "evidence_ref": "inputs/verification.json#evidence" },
+        { "statement": "Risk controls and recommendation constraints are respected.", "evidence_ref": "inputs/verification.json#risk_controls" }
+      ],
+      "risks": [
+        "Verification is based on deterministic fixture inputs."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not live independent verification."
+      ],
+      "confidence": 0.88,
+      "evidence_refs": [
+        "inputs/verification.json#evidence",
+        "inputs/verification.json#risk_controls"
+      ],
+      "input_ref": "inputs/verification.json",
+      "model_config_ref": "models/tava-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["specialist_outputs", "investment_recommendation"] }
+    },
+    "research-report": {
+      "run_id": "RUN-20261226-001",
+      "task_id": "TASK-10009",
+      "agent_id": "research-report",
+      "agent_version": "1.0.0",
+      "status": "COMPLETED",
+      "summary": "Research report assembled for human review with decision, risk gate and TAVA verification results.",
+      "report": {
+        "title": "Daily Global Cross-Asset Investment Research Report",
+        "sections": [
+          { "heading": "Executive Summary", "content": "Constructive macro and liquidity backdrop supports a moderate-risk global equity allocation." },
+          { "heading": "Risk Controls", "content": "Risk gate approved with no veto; TAVA verification passed." },
+          { "heading": "Human Approval", "content": "This report is recommendation-only and requires named human approval before release." }
+        ]
+      },
+      "findings": [
+        { "statement": "Report reflects the accepted decision, risk gate and verification outputs.", "evidence_ref": "inputs/report.json#assembly" }
+      ],
+      "risks": [
+        "Market conditions can change after the analysis timestamp."
+      ],
+      "limitations": [
+        "Illustrative deterministic fixture, not for distribution."
+      ],
+      "confidence": 0.83,
+      "evidence_refs": [
+        "inputs/report.json#assembly"
+      ],
+      "input_ref": "inputs/report.json",
+      "model_config_ref": "models/report-v1",
+      "data_quality": { "status": "OK", "as_of": "2026-12-26T00:00:00Z", "critical": false, "sources": ["decision", "verification"] }
+    }
+  }
+}

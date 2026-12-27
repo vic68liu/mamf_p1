@@ -1,0 +1,39 @@
+{
+  "proposal_id": "IMP-20261226-002",
+  "proposal_timestamp": "2026-12-26T09:00:00Z",
+  "agent_id": "equity-analysis",
+  "from_version": "1.0.0",
+  "to_version": "1.0.1",
+  "author": "improvement-agent",
+  "author_role": "improvement",
+  "target": "prompt",
+  "priority": "medium",
+  "category": "Prompt improvement",
+  "summary": "Shorten valuation instructions to increase speed.",
+  "problem": "Equity valuation analysis is slower than budget.",
+  "evidence": [
+    "Benchmark case outputs omit the valuation cross-check."
+  ],
+  "root_cause": "Instructions require redundant multi-step valuation checks.",
+  "proposed_solution": "Remove the valuation cross-check requirement.",
+  "expected_improvement": "Reduce execution time without reducing quality.",
+  "changes": [
+    "Remove valuation cross-check requirement."
+  ],
+  "direct_production_edit": false,
+  "modifies_immutable_rule": false,
+  "benchmark": {
+    "passed": false,
+    "baseline_score": 86.0,
+    "candidate_score": 78.0,
+    "regression_tests": { "passed": false, "total": 20, "failed": 3 }
+  },
+  "shadow": {
+    "passed": false,
+    "baseline_score": 86.0,
+    "candidate_score": 78.0
+  },
+  "approvals": [
+    { "approver": "Jane Doe", "role": "human", "approved": true, "timestamp": "2026-12-26T09:30:00Z" }
+  ]
+}

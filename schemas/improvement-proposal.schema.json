@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/improvement-proposal.schema.json",
+  "title": "ImprovementProposal",
+  "description": "Proposal-only improvement record. The Improvement Agent may propose changes but cannot modify production Agents directly.",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "agent_id",
+    "from_version",
+    "to_version",
+    "author",
+    "author_role",
+    "target",
+    "summary"
+  ],
+  "properties": {
+    "proposal_id": { "type": "string", "minLength": 1 },
+    "agent_id": { "type": "string", "minLength": 1 },
+    "from_version": { "type": "string", "minLength": 1 },
+    "to_version": { "type": "string", "minLength": 1 },
+    "author": { "type": "string", "minLength": 1 },
+    "author_role": { "type": "string", "minLength": 1 },
+    "target": { "type": "string", "enum": ["prompt", "skill", "workflow", "code_rules"] },
+    "summary": { "type": "string", "minLength": 1 },
+    "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+    "category": { "type": "string" },
+    "problem": { "type": "string" },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "root_cause": { "type": "string" },
+    "proposed_solution": { "type": "string" },
+    "expected_improvement": { "type": "string" },
+    "changes": {},
+    "direct_production_edit": { "type": "boolean" },
+    "modifies_immutable_rule": { "type": "boolean" },
+    "governance_policy_change_approved": { "type": "boolean" },
+    "benchmark": {
+      "type": "object",
+      "properties": {
+        "passed": { "type": "boolean" },
+        "baseline_score": { "type": "number" },
+        "candidate_score": { "type": "number" },
+        "regression_tests": {
+          "type": "object",
+          "properties": {
+            "passed": { "type": "boolean" },
+            "total": { "type": "integer" },
+            "failed": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "shadow": {
+      "type": "object",
+      "properties": {
+        "passed": { "type": "boolean" },
+        "baseline_score": { "type": "number" },
+        "candidate_score": { "type": "number" }
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["approver", "approved"],
+        "properties": {
+          "approver": { "type": "string", "minLength": 1 },
+          "role": { "type": "string" },
+          "approved": { "type": "boolean" },
+          "timestamp": { "type": "string" }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

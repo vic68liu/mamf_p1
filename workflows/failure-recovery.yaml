@@ -1,0 +1,42 @@
+version: "1.0"
+id: failure-recovery
+name: Failure Handling and Recovery Policy
+description: >
+  Failure handling matrix and deterministic recovery rules for the Manager.
+rules:
+  - failure: macro_timeout
+    manager_action: retry_within_budget
+    terminal_action: block
+  - failure: liquidity_data_stale
+    manager_action: mark_conditional
+    terminal_action: conditional
+  - failure: liquidity_data_missing
+    manager_action: block
+    terminal_action: blocked
+  - failure: equity_output_invalid
+    manager_action: reject_output
+    terminal_action: blocked
+  - failure: risk_agent_unavailable
+    manager_action: block_actionable_recommendation
+    terminal_action: blocked
+  - failure: risk_hard_breach
+    manager_action: veto
+    terminal_action: vetoed
+  - failure: idr_unavailable
+    manager_action: no_final_decision
+    terminal_action: blocked
+  - failure: tava_fail
+    manager_action: block_publication
+    terminal_action: blocked
+  - failure: tava_unavailable
+    manager_action: block_publication
+    terminal_action: blocked
+  - failure: tava_conditional
+    manager_action: human_review
+    terminal_action: conditional
+recovery:
+  idempotency_keys: required
+  restart_resume: persist_accepted_tasks
+  duplicate_tasks: reuse_accepted_outputs
+  retries:
+    strategy: bounded_exponential_backoff_configurable

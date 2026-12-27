@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/evaluation.schema.json",
+  "title": "EvaluationResult",
+  "description": "Independent quality assessment of an Agent result produced by the Evaluator. A hard policy violation always rejects regardless of score.",
+  "type": "object",
+  "required": [
+    "evaluation_id",
+    "run_id",
+    "task_id",
+    "agent_id",
+    "agent_version",
+    "evaluator_version",
+    "evaluated_at",
+    "dimensions",
+    "weights",
+    "score",
+    "verdict",
+    "accepted",
+    "conditions",
+    "hard_policy_violations",
+    "findings",
+    "human_approval_required"
+  ],
+  "properties": {
+    "evaluation_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "task_id": { "type": "string", "minLength": 1 },
+    "agent_id": { "type": "string", "minLength": 1 },
+    "agent_version": { "type": "string", "minLength": 1 },
+    "evaluator_version": { "type": "string", "minLength": 1 },
+    "evaluated_at": { "type": "string" },
+    "weights": {
+      "type": "object",
+      "required": [
+        "evidence_traceability",
+        "completeness",
+        "reasoning_consistency",
+        "uncertainty_calibration",
+        "reproducibility",
+        "efficiency"
+      ],
+      "additionalProperties": { "type": "number" }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "evidence_traceability",
+        "completeness",
+        "reasoning_consistency",
+        "uncertainty_calibration",
+        "reproducibility",
+        "efficiency"
+      ],
+      "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 }
+    },
+    "score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "verdict": {
+      "type": "string",
+      "enum": ["ACCEPTED", "CONDITIONAL", "REJECTED"]
+    },
+    "accepted": { "type": "boolean" },
+    "conditions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "hard_policy_violations": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "finding_id",
+          "code",
+          "severity",
+          "category",
+          "description",
+          "evidence",
+          "impact",
+          "recommendation",
+          "human_approval_required"
+        ]
+      }
+    },
+    "human_approval_required": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,51 @@
+version: "1.1"
+id: trading-analysis-round
+name: Trading Analysis Round Workflow (Trading-MAMF V1.1) — Sequential Trigger
+description: >
+  Orchestrated daily trading analysis round with strict sequential triggering:
+  Global Macro -> Trader Expert -> IDR_P1 -> TAVA_P1 -> Self-Reinforcement Evaluator
+  -> Management Agent. Each Agent consumes the accepted output of the previous Agent;
+  any upstream failure/block stops dependent Agents. The Management Agent consolidates
+  the round report, improvement tasks and next-round proposal for human approval.
+steps:
+  - task_id: TASK-20001
+    agent_id: global-macro-analysis
+    task_type: MARKET_INTELLIGENCE
+    depends_on: []
+    required: true
+    priority: high
+  - task_id: TASK-20002
+    agent_id: trader-expert
+    task_type: TRADING_SCENARIOS
+    depends_on:
+      - global-macro-analysis
+    required: true
+    priority: high
+  - task_id: TASK-20003
+    agent_id: idr-p1
+    task_type: INVESTMENT_DECISION
+    depends_on:
+      - trader-expert
+    required: true
+    priority: high
+  - task_id: TASK-20004
+    agent_id: tava-p1
+    task_type: INDEPENDENT_VERIFICATION
+    depends_on:
+      - idr-p1
+    required: true
+    priority: high
+  - task_id: TASK-20005
+    agent_id: self-reinforcement-evaluator
+    task_type: CONTINUOUS_EVALUATION
+    depends_on:
+      - tava-p1
+    required: true
+    priority: medium
+  - task_id: TASK-20006
+    agent_id: management-agent
+    task_type: MANAGEMENT_CONSOLIDATION
+    depends_on:
+      - self-reinforcement-evaluator
+    required: true
+    priority: high

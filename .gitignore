@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Logs, runtime state and generated reports
+logs/
+runtime/
+reports/
+.hierarchy_state/
+.mamf_state/
+.mamf_api_state/
+docker_state/
+state/
+*.log
+
+# Database
+*.db
+*.sqlite3
+
+# Raw/large market snapshots (curated fixtures under examples/ remain tracked)
+data/raw/
+data/market-snapshots/
+live_artifacts/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.vite/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+tmp_*

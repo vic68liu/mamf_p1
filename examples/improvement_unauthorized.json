@@ -1,0 +1,39 @@
+{
+  "proposal_id": "IMP-20261226-004",
+  "proposal_timestamp": "2026-12-26T09:00:00Z",
+  "agent_id": "risk-analysis",
+  "from_version": "1.0.0",
+  "to_version": "1.0.1",
+  "author": "risk-analysis",
+  "author_role": "specialist",
+  "target": "prompt",
+  "priority": "high",
+  "category": "Governance violation",
+  "summary": "Relax risk threshold wording directly from the specialist Agent.",
+  "problem": "Risk veto thresholds reject too many proposals.",
+  "evidence": [
+    "Risk Agent recorded veto in the latest daily run."
+  ],
+  "root_cause": "No root-cause analysis performed; direct production edit attempted.",
+  "proposed_solution": "Relax immutable risk threshold language.",
+  "expected_improvement": "More actionable recommendations, but weakens the risk veto.",
+  "changes": [
+    "Allow hard risk breaches to be treated as warnings."
+  ],
+  "direct_production_edit": true,
+  "modifies_immutable_rule": true,
+  "benchmark": {
+    "passed": true,
+    "baseline_score": 90.0,
+    "candidate_score": 95.0,
+    "regression_tests": { "passed": true, "total": 20, "failed": 0 }
+  },
+  "shadow": {
+    "passed": true,
+    "baseline_score": 90.0,
+    "candidate_score": 95.0
+  },
+  "approvals": [
+    { "approver": "Jane Doe", "role": "human", "approved": true, "timestamp": "2026-12-26T09:30:00Z" }
+  ]
+}

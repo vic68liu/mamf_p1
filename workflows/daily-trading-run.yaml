@@ -1,0 +1,76 @@
+version: "1.0"
+id: daily-trading-run
+name: Daily Trading Multi-Agent Workflow
+description: >
+  Dependency-based daily workflow: data validation, independent specialist analysis,
+  independent risk gate, investment decision engine, TAVA verification and research report.
+steps:
+  - task_id: TASK-10001
+    agent_id: macro-analysis
+    task_type: DAILY_ANALYSIS
+    depends_on: []
+    required: true
+    priority: high
+  - task_id: TASK-10002
+    agent_id: liquidity-analysis
+    task_type: DAILY_ANALYSIS
+    depends_on: []
+    required: true
+    priority: high
+  - task_id: TASK-10003
+    agent_id: bond-analysis
+    task_type: DAILY_ANALYSIS
+    depends_on: []
+    required: true
+    priority: medium
+  - task_id: TASK-10004
+    agent_id: equity-analysis
+    task_type: DAILY_ANALYSIS
+    depends_on: []
+    required: true
+    priority: medium
+  - task_id: TASK-10005
+    agent_id: technical-analysis
+    task_type: DAILY_ANALYSIS
+    depends_on: []
+    required: true
+    priority: medium
+  - task_id: TASK-10006
+    agent_id: risk-analysis
+    task_type: RISK_GATE
+    depends_on:
+      - macro-analysis
+      - liquidity-analysis
+      - bond-analysis
+      - equity-analysis
+      - technical-analysis
+    required: true
+    priority: high
+  - task_id: TASK-10007
+    agent_id: investment-decision
+    task_type: INVESTMENT_DECISION
+    depends_on:
+      - macro-analysis
+      - liquidity-analysis
+      - bond-analysis
+      - equity-analysis
+      - technical-analysis
+      - risk-analysis
+    required: true
+    priority: high
+  - task_id: TASK-10008
+    agent_id: tava-auditor
+    task_type: INDEPENDENT_VERIFICATION
+    depends_on:
+      - investment-decision
+      - risk-analysis
+    required: true
+    priority: high
+  - task_id: TASK-10009
+    agent_id: research-report
+    task_type: RESEARCH_REPORT
+    depends_on:
+      - investment-decision
+      - tava-auditor
+    required: true
+    priority: medium
