@@ -627,6 +627,26 @@ def validate_result(
                     source="governance",
                 )
             )
+        upstream_blockers = context.get("upstream_blockers") or []
+        if upstream_blockers and action in actionable:
+            blocker_text = "; ".join(
+                f"{item.get('agent_id')}: {', '.join(item.get('reasons') or [])}"
+                for item in upstream_blockers
+                if isinstance(item, dict)
+            )
+            hard_violations.append("UPSTREAM_BLOCKER_IGNORED")
+            findings.append(
+                make_finding(
+                    "UPSTREAM_BLOCKER_IGNORED",
+                    "CRITICAL",
+                    "DECISION",
+                    "Investment decision proposes an actionable recommendation despite an upstream eligibility/data/audit blocker.",
+                    f"decision_action='{action}', upstream_blockers=[{blocker_text}]",
+                    "A risk gate approval cannot override separate data-quality or audit blockers.",
+                    "Reject the decision output or return HOLD/BLOCKED until upstream blockers are resolved.",
+                    source="governance",
+                )
+            )
         macro_direction = str(context.get("macro_direction") or "").strip().lower()
         macro_bullish = macro_direction in {"bullish", "positive", "up", "risk_on"} or "bull" in macro_direction
         macro_bearish = macro_direction in {"bearish", "negative", "down", "risk_off"} or "bear" in macro_direction

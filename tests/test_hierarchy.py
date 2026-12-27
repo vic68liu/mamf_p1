@@ -57,7 +57,7 @@ def test_hierarchy_lists_managers_and_runs_pipeline(tmp_path) -> None:
     assert central["governance"]["valid"] is True
     assert central["governance"]["broker_execution_enabled"] is False
     assert central["waiting_for_approval"] is True
-    assert central["publication_allowed"] is True
+    assert central["publication_allowed"] is False
     assert len(central["managers"]) == 2
     assert central["managers"][0]["manager_id"] == "trading-daily"
     assert central["managers"][0]["status"] == "READY_FOR_REVIEW"

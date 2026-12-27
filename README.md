@@ -259,7 +259,7 @@ PENDING -> ASSIGNED -> RUNNING -> REVIEWING -> ACCEPTED
 Run statuses:
 
 - `READY_FOR_REVIEW`: all required tasks accepted, risk approved, TAVA PASS, no conditions.
-- `CONDITIONAL`: accepted with conditions (stale/degraded data, TAVA CONDITIONAL, unexplained resolved? no, explained disagreements are required, low evaluation score). Publication allowed with human review.
+- `CONDITIONAL`: accepted with conditions (stale/degraded data, TAVA CONDITIONAL, explained/required conflicts, low evaluation score). Internal review is allowed (`review_allowed=true`), but publication as an approved investment recommendation is **not** allowed; release requires overall `READY_FOR_REVIEW`/PASS, TAVA `PASS` with overall release verdict `PASS`, no hard blockers/critical conflicts, and recorded named human approval (`human_approval.approved=true`). Results expose `release_status` (`RELEASE_AUTHORIZED` / `INTERNAL_REVIEW_ONLY` / `NOT_PERMITTED`) and `publication_block_reasons`.
 - `BLOCKED`: critical data failure, invalid/rejected output, unavailable Agent, TAVA FAIL/unavailable, no final decision, governance violation, or other publication gate.
 - `VETOED`: Risk Agent veto or hard breach wins regardless of decision score; publication blocked.
 - `INCOMPLETE`: deterministic stop/resume simulation; rerun with the same state directory and idempotency key to finish.
@@ -318,7 +318,11 @@ Additional deterministic checks include role contracts (risk `veto`/`hard_breach
 | IDR unavailable | No final decision | Downstream/TAVA/report blocked; run `BLOCKED` |
 | TAVA FAIL | Block publication | Report `BLOCKED`; run `BLOCKED` |
 | TAVA unavailable/invalid | Block publication | Report `BLOCKED`; run `BLOCKED` |
-| TAVA CONDITIONAL | Human review | Run `CONDITIONAL`; publication allowed with approval |
+| TAVA CONDITIONAL | Human review | Run `CONDITIONAL`; internal review only, publication not allowed |
+| TAVA PASS but stale data/conflict | TAVA separate dimensions | `overall_release_verdict=FAIL`, TAVA status FAIL, publication blocked |
+| Upstream Trader eligibility BLOCKED + IDR increase | Upstream blocker propagation | IDR rejected (`UPSTREAM_BLOCKER_IGNORED`), cross-Agent conflict recorded, publication blocked |
+| Trader data age > 48h | Hard freshness gate | Trader eligibility `BLOCKED`, confidence capped, IDR increase rejected |
+| Human approval false | Release gate | `publication_allowed=false`, reason `HUMAN_APPROVAL_NOT_RECORDED` |
 | Improvement without approval | Do not deploy | Improvement `PENDING_APPROVAL`, `deployed=false` |
 | Unauthorized production edit | Block | `GOVERNANCE_VIOLATION`; run `BLOCKED` |
 
@@ -406,6 +410,26 @@ PROPOSED -> BENCHMARKED -> SHADOWED -> AWAITING_HUMAN_APPROVAL -> APPROVED -> DE
 ## Target Instruments Dashboard Integration
 
 `python -m mamf targets run --list target_instrument_list.txt --output-dir reports` invokes the Trader Expert Agent for every target (exchange ETFs via price provider; QDII/open-end funds via Eastmoney NAV history converted to OHLCV CSV), collects the generated result JSON/snapshots/report links, writes `reports/target_instruments.json`, and attaches the results to `reports/mamf_result.json` and `reports/dashboard.html` under the **Target Instruments** tab. Use `mamf targets sync` to re-collect existing results without re-running the Agent.
+
+## Improvement Advice V1 Remediation (P0/P1 cross-Agent governance)
+
+Implemented fixes from `improvement-advice-v1.txt`:
+
+- **Upstream blocker propagation:** Trader/eligibility/data/audit blockers are collected and passed into decision validation; IDR rejects actionable recommendations while upstream eligibility is `BLOCKED` with hard violation `UPSTREAM_BLOCKER_IGNORED`.
+- **Trader freshness gate:** Trader Expert live adapter computes data age against the 48h limit; stale data forces `investment_eligibility=BLOCKED`, caps confidence, and records `data_freshness` evidence.
+- **TAVA separate dimensions + release verdict:** TAVA reports evidence integrity, calculation accuracy, economic logic, cross-Agent consistency, data freshness, policy compliance and overall release verdict separately. Stale data or cross-Agent conflict prevents overall PASS; `calculation_score` is retained separately from `overall_release_verdict`.
+- **Manager publication authorization gate:** `publication_allowed` requires overall `READY_FOR_REVIEW`, TAVA `PASS` with overall release verdict `PASS`, no hard blockers/critical conflicts, all tasks accepted, accepted decision, and recorded named human approval. `review_allowed` indicates internal review eligibility; `publication_block_reasons` lists all blockers.
+- **Cross-Agent conflict detection:** Manager/evaluator detect `UPSTREAM_BLOCKER_IGNORED` (SYS-001), `TAVA_FAIL_WITH_ACTIONABLE_DECISION` (SYS-001B), TAVA PASS with stale/conditional evaluation (SYS-002), and macro coverage/data-quality inconsistency (SYS-004); conflicts are surfaced in `result.conflicts`, findings, dashboard and reports.
+- **Macro coverage audit:** Global Macro live adapter checks US/EU/Japan/China coverage, records `country_coverage` and `global-macro-coverage-audit` Skill execution, marks data quality degraded and reduces confidence when coverage is incomplete.
+- **Trader confidence/explanation/scenarios:** Confidence is capped by degraded data quality; decision explanation and structured evidence are recorded; run adapter persists freshness/eligibility context.
+- **Improvement Center synchronization:** Round issues create normalized open improvement records, so `improvement_center.open_count`, records, and `pipeline.awaiting_approval` match created round issues/tasks.
+- **Quality score separation:** `execution_acceptance_score`, `domain_quality_score` and `governance_verdict` are recorded separately in `quality_scorecards`, task entries, metrics (`execution_acceptance_average`, `domain_quality_average`, `governance_pass_rate`), dashboard and reports; they are never collapsed into one score.
+- **Skill/execution distinction:** Configured Skills (`skills`) are separated from actually executed Skills (`skill_executions`, `skills_used`); only executed Skills are recorded as `EXECUTED`.
+- **Efficiency incomplete:** Missing token usage produces `MISSING_EXECUTION_METRICS` and `efficiency_incomplete=true` rather than fabricated cost.
+- **Next-round corrective data refresh:** Management next-round proposal requires freshly generated data/outputs and explicitly disallows reusing stale upstream outputs.
+- **Stale stored output rejection:** Reusing an accepted stored task whose data exceeds the freshness limit is rejected (`STALE_STORED_OUTPUT`) instead of propagating stale dependencies.
+- **Corrective workflow:** TAVA depends on Trader Expert (independent verification runs even if IDR rejects conflicting decision); Management consolidation requires both the Evaluator and IDR, so unsafe recommendations cannot be consolidated into a release report.
+- **Acceptance tests:** `tests/test_improvement_advice.py` covers AT-001–AT-010, including live round blocker/freshness/TAVA/conflict behavior, human approval publication gate, macro coverage, improvement center sync, skill distinction, efficiency incomplete, separated quality metrics and stale reuse rejection.
 
 ## Git & Version Governance V1.0
 

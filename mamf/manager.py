@@ -14,6 +14,7 @@ from . import (
 )
 from .audit import audit_result_invariants
 from .comparison import build_round_history_data
+from .conflicts import collect_upstream_blockers, detect_conflicts, format_blockers
 from .errors import InputError
 from .evaluator import evaluate_result
 from .event_store import EventStore, StateStore
@@ -31,7 +32,7 @@ from .standard_report import (
     looks_like_standard_report,
     normalize_standard_report,
 )
-from .timeutil import format_timestamp, parse_datetime
+from .timeutil import age_hours, format_timestamp, parse_datetime
 from .util import sha256_data
 from .validator import validate_result
 
@@ -567,9 +568,42 @@ class AgentManager:
                 raw_verification = result.get("verification") or {}
                 status_value = str(raw_verification.get("status", "")).strip().upper()
                 score_value = raw_verification.get("score")
+                overall_release = str(
+                    raw_verification.get("overall_release_verdict") or ""
+                ).strip().upper()
+                effective_status = (
+                    overall_release
+                    if overall_release in {"PASS", "CONDITIONAL", "FAIL"}
+                    else status_value
+                )
+                if status_value == "PASS" and effective_status == "FAIL":
+                    add_manager_finding(
+                        make_finding(
+                            "TAVA_VERDICT_INCONSISTENT",
+                            "CRITICAL",
+                            "VERIFICATION",
+                            "TAVA reported status PASS while overall_release_verdict is FAIL.",
+                            f"task_id='{task_id}', status='PASS', overall_release_verdict='FAIL'",
+                            "Overall release verdict must not be PASS when data freshness or cross-Agent consistency fails.",
+                            "Use the overall release verdict and block publication; correct TAVA verdict logic.",
+                            source="manager",
+                        ),
+                        agent_id=agent_id,
+                        task_id=task_id,
+                    )
+                    add_condition("TAVA_VERDICT_INCONSISTENT")
+                status_value = effective_status
                 verification = {
                     "status": status_value or "INVALID",
                     "score": score_value if _is_number(score_value) else None,
+                    "calculation_score": raw_verification.get("calculation_score"),
+                    "overall_release_verdict": overall_release or status_value or "INVALID",
+                    "dimensions": copy.deepcopy(raw_verification.get("dimensions") or {}),
+                    "data_age_hours": raw_verification.get("data_age_hours"),
+                    "max_age_hours": raw_verification.get("max_age_hours"),
+                    "cross_agent_conflict_detected": raw_verification.get(
+                        "cross_agent_conflict_detected"
+                    ),
                     "verified": False,
                     "human_review_required": status_value == "CONDITIONAL",
                     "agent_id": agent_id,
@@ -687,6 +721,59 @@ class AgentManager:
 
             stored = self.state_store.get_task(envelope["idempotency_key"])
             if stored is not None and stored.get("status") == "ACCEPTED":
+                stored_result = stored.get("agent_result")
+                stored_quality = (
+                    stored_result.get("data_quality")
+                    if isinstance(stored_result, dict)
+                    and isinstance(stored_result.get("data_quality"), dict)
+                    else {}
+                )
+                stored_as_of = stored_quality.get("as_of")
+                max_age_hours = float(
+                    ((self.policies.get("data_quality") or {}).get("max_age_hours", 48))
+                )
+                stale_reuse = False
+                if isinstance(stored_as_of, str) and stored_as_of.strip():
+                    try:
+                        stale_reuse = (
+                            age_hours(parse_datetime(stored_as_of), base_dt)
+                            > max_age_hours
+                        )
+                    except (TypeError, ValueError):
+                        stale_reuse = False
+                if stale_reuse:
+                    entry["status"] = "BLOCKED"
+                    entry["error"] = "STALE_STORED_OUTPUT"
+                    add_manager_finding(
+                        make_finding(
+                            "STALE_STORED_OUTPUT",
+                            "CRITICAL",
+                            "DATA_QUALITY",
+                            f"Stored accepted output for '{agent_id}' is stale and was rejected for reuse.",
+                            f"task_id='{task_id}', stored data_quality.as_of='{stored_as_of}', max_age_hours={max_age_hours:g}",
+                            "Reusing stale upstream outputs would propagate invalid dependencies.",
+                            "Refresh data and re-run the Agent instead of reusing stale stored output.",
+                            source="manager",
+                        ),
+                        agent_id=agent_id,
+                        task_id=task_id,
+                    )
+                    emit(
+                        "TASK_BLOCKED",
+                        task_id=task_id,
+                        agent_id=agent_id,
+                        agent_version=agent["version"],
+                        status="BLOCKED",
+                        error="STALE_STORED_OUTPUT",
+                        details={
+                            "stored_as_of": stored_as_of,
+                            "max_age_hours": max_age_hours,
+                        },
+                    )
+                    if stop_after_task == task_id:
+                        interrupted = True
+                        break
+                    continue
                 for field in (
                     "status",
                     "evaluation_verdict",
@@ -979,6 +1066,7 @@ class AgentManager:
                 macro_result_body = macro_result.get("result")
                 if isinstance(macro_result_body, dict):
                     macro_direction = macro_result_body.get("direction") or macro_result_body.get("outlook")
+            upstream_blockers = collect_upstream_blockers(tasks)
             validation = validate_result(
                 result,
                 envelope=envelope,
@@ -990,6 +1078,7 @@ class AgentManager:
                     "risk_veto": risk_veto,
                     "run_timestamp": base_dt,
                     "macro_direction": macro_direction,
+                    "upstream_blockers": upstream_blockers,
                 },
             )
             if validation.get("governance_violation"):
@@ -1271,6 +1360,97 @@ class AgentManager:
             round_issues = []
             round_improvement_tasks = []
 
+        round_improvement_records: list[dict[str, Any]] = []
+        for task in round_improvement_tasks:
+            if not isinstance(task, dict):
+                continue
+            round_improvement_records.append(
+                {
+                    "proposal_id": task.get("task_id"),
+                    "agent_id": task.get("agent_id"),
+                    "from_version": task.get("agent_version"),
+                    "to_version": None,
+                    "author": "management-agent",
+                    "author_role": "improvement",
+                    "target": str(task.get("category") or "workflow").lower(),
+                    "summary": task.get("problem"),
+                    "priority": task.get("priority"),
+                    "category": task.get("category"),
+                    "problem": task.get("problem"),
+                    "evidence": task.get("evidence"),
+                    "root_cause": task.get("root_cause"),
+                    "proposed_solution": task.get("proposed_change"),
+                    "expected_improvement": task.get("expected_improvement"),
+                    "evaluated_at": task.get("created_at"),
+                    "status": "PENDING_APPROVAL",
+                    "deployed": False,
+                    "deployment_authorized": False,
+                    "production_change_applied": False,
+                    "governance_violation": False,
+                    "benchmark_passed": False,
+                    "shadow_passed": False,
+                    "human_approved": False,
+                    "approved_by": [],
+                    "reasons": ["HUMAN_APPROVAL_REQUIRED"],
+                    "violations": [],
+                    "lifecycle": ["PROPOSED", "AWAITING_HUMAN_APPROVAL"],
+                    "rollback_to": task.get("agent_version"),
+                    "next_version": task.get("agent_version"),
+                    "monitor_required": False,
+                    "human_approval_required": True,
+                    "issue_id": task.get("issue_id"),
+                    "linked_issue_ids": task.get("linked_issue_ids") or [],
+                    "proposed_change": task.get("proposed_change"),
+                    "acceptance_criteria": task.get("acceptance_criteria"),
+                    "regression_tests": task.get("regression_tests"),
+                    "approval_status": task.get("approval_status"),
+                    "source": "round_improvement_task",
+                    "human_approval_record": {
+                        "approved": False,
+                        "approved_by": [],
+                        "approvals": [],
+                    },
+                    "deployment_history": [],
+                }
+            )
+        improvement_records = improvement_records + round_improvement_records
+        improvement_open = [
+            record for record in improvement_records if record.get("status") in open_statuses
+        ]
+        improvement_pipeline = {
+            "identified": sum(
+                1
+                for record in improvement_records
+                if record.get("status") in {"PROPOSED", "DETECTED", "DIAGNOSED"}
+            ),
+            "under_testing": sum(
+                1
+                for record in improvement_records
+                if record.get("status") in {"BENCHMARKED", "SHADOWED", "TESTING"}
+            ),
+            "awaiting_approval": sum(
+                1
+                for record in improvement_records
+                if record.get("status") == "PENDING_APPROVAL"
+            ),
+            "released": sum(
+                1 for record in improvement_records if record.get("status") == "DEPLOYED"
+            ),
+            "rejected_or_blocked": sum(
+                1
+                for record in improvement_records
+                if record.get("status") in {"REJECTED", "BLOCKED"}
+            ),
+        }
+        improvement_center = {
+            "records": improvement_records,
+            "open_items": improvement_open,
+            "open_count": len(improvement_open),
+            "pipeline": improvement_pipeline,
+            "round_issues": round_issues,
+            "round_improvement_tasks": round_improvement_tasks,
+        }
+
         # Finalize run-level state for tasks that did not complete.
         risk_entry = tasks_by_agent.get(risk_agent["id"]) if risk_agent else None
         if risk_entry is not None and risk_gate.get("status") == "PENDING":
@@ -1351,8 +1531,77 @@ class AgentManager:
                     }
                 )
 
+        conflicts = detect_conflicts(tasks, verification=verification)
+        critical_conflicts = [
+            item
+            for item in conflicts
+            if str(item.get("severity") or "").upper() == "CRITICAL"
+        ]
+        for item in conflicts:
+            severity = str(item.get("severity") or "MAJOR").upper()
+            add_manager_finding(
+                make_finding(
+                    str(item.get("type") or "CROSS_AGENT_CONFLICT"),
+                    severity,
+                    "CROSS_AGENT",
+                    str(item.get("description") or "Cross-Agent contradiction detected."),
+                    f"conflict_id='{item.get('conflict_id')}', agents={item.get('agents')}, evidence_refs={item.get('evidence_refs')}",
+                    "Cross-Agent contradictions must be resolved before investment recommendation release.",
+                    "Reject/block the affected recommendation, refresh data and run a corrective governed round.",
+                    source="evaluator",
+                )
+            )
+
+        domain_evaluations: dict[str, dict[str, Any]] = {}
+        for entry in tasks:
+            if entry.get("role") != "evaluator":
+                continue
+            evaluator_result = entry.get("agent_result")
+            if isinstance(evaluator_result, dict):
+                for item in evaluator_result.get("agent_evaluations") or []:
+                    if isinstance(item, dict) and item.get("agent_id"):
+                        domain_evaluations[str(item["agent_id"])] = item
+        quality_scorecards: dict[str, dict[str, Any]] = {}
+        for entry in tasks:
+            evaluation = entry.get("evaluation") if isinstance(entry.get("evaluation"), dict) else {}
+            acceptance_score = evaluation.get("score", entry.get("score"))
+            domain_item = domain_evaluations.get(str(entry.get("agent_id")), {})
+            entry["execution_acceptance_score"] = acceptance_score
+            entry["domain_quality_score"] = domain_item.get("quality_score")
+            entry["domain_quality_assessment"] = domain_item.get("assessment")
+            entry["domain_quality_main_issue"] = domain_item.get("main_issue")
+            if entry["status"] == "BLOCKED":
+                governance_verdict = "BLOCKED"
+            elif entry["status"] in {"REJECTED", "FAILED", "TIMED_OUT"}:
+                governance_verdict = "FAIL"
+            elif evaluation.get("conditions"):
+                governance_verdict = "CONDITIONAL"
+            elif evaluation:
+                governance_verdict = "PASS"
+            else:
+                governance_verdict = "NOT_EVALUATED"
+            entry["governance_verdict"] = governance_verdict
+            entry["efficiency_incomplete"] = any(
+                isinstance(finding, dict)
+                and finding.get("code") == "MISSING_EXECUTION_METRICS"
+                for finding in (evaluation.get("findings") or [])
+            )
+            quality_scorecards[str(entry.get("agent_id"))] = {
+                "agent_id": entry.get("agent_id"),
+                "agent_version": entry.get("agent_version"),
+                "execution_acceptance_score": acceptance_score,
+                "domain_quality_score": entry.get("domain_quality_score"),
+                "domain_quality_assessment": entry.get("domain_quality_assessment"),
+                "domain_quality_main_issue": entry.get("domain_quality_main_issue"),
+                "governance_verdict": governance_verdict,
+                "efficiency_incomplete": entry.get("efficiency_incomplete"),
+            }
+
         all_tasks_accepted = all(entry["status"] == "ACCEPTED" for entry in tasks)
         tava_status = verification.get("status")
+        tava_overall_release = str(
+            verification.get("overall_release_verdict") or tava_status or ""
+        ).upper()
         risk_gate_status = risk_gate.get("status")
         publication_blocked = bool(
             global_block
@@ -1361,38 +1610,86 @@ class AgentManager:
             or not decision_accepted
             or not all_tasks_accepted
             or tava_status in {"FAIL", "UNAVAILABLE", "INVALID", "BLOCKED", "PENDING"}
+            or tava_overall_release in {"FAIL", "BLOCKED", "INVALID", "UNAVAILABLE", "PENDING"}
             or (
                 risk_agent is not None
                 and not risk_veto
                 and risk_gate_status != "APPROVED"
             )
+            or bool(critical_conflicts)
         )
 
         if interrupted:
             status = "INCOMPLETE"
-            publication_allowed = False
         elif governance_block:
             status = "BLOCKED"
-            publication_allowed = False
         elif risk_veto:
             status = "VETOED"
-            publication_allowed = False
         elif publication_blocked:
             status = "BLOCKED"
-            publication_allowed = False
         elif conditions:
             status = "CONDITIONAL"
-            publication_allowed = True
         else:
             status = "READY_FOR_REVIEW"
-            publication_allowed = True
+
+        review_allowed = status in {"READY_FOR_REVIEW", "CONDITIONAL"}
+        raw_human_approval_gate = run_input.get("human_approval") or {}
+        human_approved = raw_human_approval_gate.get("approved") is True
+        publication_block_reasons: list[str] = []
+        if status == "CONDITIONAL":
+            publication_block_reasons.append("OVERALL_STATUS_CONDITIONAL")
+        elif status != "READY_FOR_REVIEW":
+            publication_block_reasons.append(f"OVERALL_STATUS_{status}")
+        if tava_status != "PASS" or tava_overall_release != "PASS":
+            publication_block_reasons.append("TAVA_VERIFICATION_NOT_PASS")
+        if risk_veto:
+            publication_block_reasons.append("RISK_VETO")
+        if global_block:
+            publication_block_reasons.append("DATA_VALIDATION_BLOCKED")
+        if governance_block:
+            publication_block_reasons.append("GOVERNANCE_BLOCKED")
+        if not all_tasks_accepted:
+            publication_block_reasons.append("REQUIRED_TASKS_NOT_ACCEPTED")
+        if not decision_accepted:
+            publication_block_reasons.append("NO_ACCEPTED_DECISION")
+        if critical_conflicts:
+            publication_block_reasons.append("CROSS_AGENT_CONFLICT")
+        if not human_approved:
+            publication_block_reasons.append("HUMAN_APPROVAL_NOT_RECORDED")
+        publication_block_reasons = list(dict.fromkeys(publication_block_reasons))
+        publication_allowed = bool(
+            review_allowed
+            and status == "READY_FOR_REVIEW"
+            and tava_status == "PASS"
+            and tava_overall_release == "PASS"
+            and human_approved
+            and all_tasks_accepted
+            and decision_accepted
+            and not global_block
+            and not governance_block
+            and not risk_veto
+            and not publication_blocked
+            and not critical_conflicts
+            and not publication_block_reasons
+        )
+        if publication_allowed:
+            release_status = "RELEASE_AUTHORIZED"
+        elif review_allowed:
+            release_status = "INTERNAL_REVIEW_ONLY"
+        else:
+            release_status = "NOT_PERMITTED"
 
         verification["verified"] = bool(
-            tava_status == "PASS" and publication_allowed and not risk_veto
+            tava_status == "PASS"
+            and tava_overall_release == "PASS"
+            and not risk_veto
+            and not publication_blocked
+            and not critical_conflicts
         )
         verification["human_review_required"] = bool(
             verification.get("human_review_required") or status == "CONDITIONAL"
         )
+        verification["overall_release_verdict"] = tava_overall_release or tava_status
 
         if status in {"BLOCKED", "VETOED"} and not publication_block_emitted:
             emit(
@@ -1434,7 +1731,8 @@ class AgentManager:
             ]
         elif status == "CONDITIONAL":
             recommendations = [
-                "Complete human review of all conditional findings before release.",
+                "Internal review only: publication as an approved investment recommendation is not permitted while overall status is CONDITIONAL.",
+                "Resolve conditional findings and cross-Agent conflicts in a corrective round before requesting human release approval.",
                 "The framework is recommendation-only; no trades were executed.",
             ]
         elif status == "VETOED":
@@ -1456,6 +1754,46 @@ class AgentManager:
             ]
 
         metrics = compute_metrics(tasks, improvement_outcome)
+        acceptance_scores = [
+            float(item["execution_acceptance_score"])
+            for item in quality_scorecards.values()
+            if _is_number(item.get("execution_acceptance_score"))
+        ]
+        domain_scores = [
+            float(item["domain_quality_score"])
+            for item in quality_scorecards.values()
+            if _is_number(item.get("domain_quality_score"))
+        ]
+        governance_values = [
+            str(item.get("governance_verdict") or "")
+            for item in quality_scorecards.values()
+        ]
+        metrics.update(
+            {
+                "execution_acceptance_average": round(
+                    sum(acceptance_scores) / len(acceptance_scores), 2
+                )
+                if acceptance_scores
+                else None,
+                "domain_quality_average": round(
+                    sum(domain_scores) / len(domain_scores), 2
+                )
+                if domain_scores
+                else None,
+                "governance_pass_rate": round(
+                    sum(1 for value in governance_values if value == "PASS")
+                    / len(governance_values),
+                    4,
+                )
+                if governance_values
+                else 0.0,
+                "quality_score_definitions": {
+                    "execution_acceptance_score": "Did the Agent execute and satisfy its output contract?",
+                    "domain_quality_score": "Independent evaluator domain quality score",
+                    "governance_verdict": "PASS / CONDITIONAL / FAIL / BLOCKED governance eligibility for downstream use",
+                },
+            }
+        )
         framework_section = {
             "name": FRAMEWORK_NAME,
             "version": FRAMEWORK_VERSION,
@@ -1544,6 +1882,9 @@ class AgentManager:
             "round_info": round_info,
             "status": status,
             "publication_allowed": publication_allowed,
+            "review_allowed": review_allowed,
+            "release_status": release_status,
+            "publication_block_reasons": publication_block_reasons,
             "human_approval_required": True,
             "human_approval": human_approval_record,
             "waiting_for_approval": True,
@@ -1557,6 +1898,8 @@ class AgentManager:
             "next_round_proposal": next_round_proposal,
             "data_validation": data_validation,
             "conditions": conditions,
+            "conflicts": conflicts,
+            "quality_scorecards": quality_scorecards,
             "tasks": tasks,
             "issues": round_issues,
             "improvement_tasks": round_improvement_tasks,

@@ -202,9 +202,7 @@ class HierarchicalCoordinator:
         statuses = {str(result.get("status")) for result in results}
         if not governance_ok:
             overall_status = "BLOCKED"
-        elif "BLOCKED" in statuses or "INCOMPLETE" in statuses or any(
-            not result.get("publication_allowed") for result in results
-        ):
+        elif "BLOCKED" in statuses or "INCOMPLETE" in statuses:
             overall_status = "BLOCKED"
         elif "VETOED" in statuses:
             overall_status = "VETOED"

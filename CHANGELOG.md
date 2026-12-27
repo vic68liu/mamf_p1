@@ -4,6 +4,16 @@ All notable changes to Trading-MAMF are documented here.
 The project uses independent Agent Semantic Versioning plus the release manifest
 (`release-manifest.yaml`) and overall release version (`VERSION`).
 
+## [Unreleased]
+
+### Fixed (Improvement Advice V1 / cross-Agent governance)
+- Upstream eligibility blocker propagation into IDR validation (`UPSTREAM_BLOCKER_IGNORED`).
+- Trader hard data-freshness gate, confidence cap and eligibility block for stale data.
+- TAVA separate verification dimensions and overall release verdict; stale/conflict cannot be overall PASS.
+- Publication authorization requires overall READY/PASS, TAVA PASS, no critical conflicts/blockers and recorded human approval; CONDITIONAL is internal review only.
+- Cross-Agent conflict detection (SYS-001, SYS-001B, SYS-002, SYS-004), macro country coverage audit, Improvement Center synchronization, separated execution/domain/governance quality scores, configured vs executed Skills distinction, efficiency-incomplete flag, corrective next-round data refresh, stale stored output rejection.
+- Added AT-001–AT-010 acceptance tests.
+
 ## [1.1.0] — 2026-12-27
 
 ### Added

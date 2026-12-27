@@ -67,8 +67,8 @@ python -m mamf registry [--config-dir config]
 
 Run status:
 
-- `READY_FOR_REVIEW`: all tasks accepted, risk approved, TAVA PASS, no conditions; human release approval still required.
-- `CONDITIONAL`: accepted with conditions; human review required.
+- `READY_FOR_REVIEW`: all tasks accepted, risk approved, TAVA PASS, no conditions; internal status ready for human approval. `publication_allowed` is true only when TAVA overall release verdict is PASS, no blockers/conflicts exist and `human_approval.approved` is recorded; otherwise `release_status=INTERNAL_REVIEW_ONLY`.
+- `CONDITIONAL`: accepted with conditions; internal review only (`review_allowed=true`), publication as an approved recommendation is not permitted (`release_status=INTERNAL_REVIEW_ONLY`, `publication_allowed=false`).
 - `BLOCKED`: critical data, invalid/rejected/failed task, TAVA FAIL/unavailable, missing final decision or governance violation; publication blocked.
 - `VETOED`: Risk veto or hard breach wins; publication blocked.
 - `INCOMPLETE`: stopped for restart simulation; rerun to resume.
@@ -76,5 +76,7 @@ Run status:
 Task status: `PENDING`, `ASSIGNED`, `RUNNING`, `REVIEWING` (transient), then `ACCEPTED`, `REJECTED`, `FAILED`, `TIMED_OUT`, `BLOCKED`.
 
 Evaluation verdict: `ACCEPTED` (>= 85, no conditions), `CONDITIONAL` (>= 70 or conditions), `REJECTED` (< 70 or hard violation).
+
+Cross-Agent governance outputs: `conflicts` (e.g., `UPSTREAM_BLOCKER_IGNORED`, `TAVA_FAIL_WITH_ACTIONABLE_DECISION`, `TAVA_PASS_WITH_STALE_OR_CONDITIONAL_EVALUATION`), `publication_allowed`/`review_allowed`/`release_status`/`publication_block_reasons`, `quality_scorecards` separating `execution_acceptance_score`, `domain_quality_score` and `governance_verdict`, and TAVA verification `dimensions` + `overall_release_verdict`.
 
 Improvement outcome: `DEPLOYED` (named human approval + passing benchmark/regression/shadow), `PENDING_APPROVAL`, `REJECTED` (regression/shadow/benchmark), `BLOCKED` (governance violation).

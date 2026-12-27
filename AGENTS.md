@@ -56,10 +56,13 @@ pytest -q
 - Preserve inputs, registry/config hashes, Agent versions and event history.
 - Keep `execution_mode=recommendation_only` and `human_approval_required=true`.
 - Honor a Risk Agent veto regardless of any decision score or recommendation.
-- Block publication when TAVA returns FAIL or is unavailable.
+- Block publication when TAVA returns FAIL, is unavailable, has overall release verdict not PASS, or has stale-data/cross-Agent consistency failure; block IDR actionable recommendations while upstream eligibility is BLOCKED.
 - Route all Agent improvements through proposal → benchmark → regression tests → shadow comparison → named human approval → deploy → monitor.
 - Keep Agent definitions/prompts/Skills/workflows/tests and `release-manifest.yaml` versioned in Git; update independent SemVer, `VERSION` and `CHANGELOG.md` when behavior changes; record release ID, manifest hash and Git commit SHA in every round.
 - Run `mamf release check`, `mamf git-audit --gate-exit-code` and `pytest -q` before proposing a release; Self-Reinforcement/Improvement Agents prepare proposals/PRs for human approval and never commit directly to `main`.
+- Treat `publication_allowed` as release authorization only: require overall PASS/READY, TAVA PASS/overall release verdict PASS, no hard blockers or critical cross-Agent conflicts, all required tasks accepted, an accepted decision, and recorded named human approval. `CONDITIONAL` may allow internal review (`review_allowed=true`) but never release publication.
+- Enforce upstream eligibility/data/audit blockers in IDR (no actionable recommendation while blocked), TAVA separate dimensions/overall release verdict, and cross-Agent conflict detection.
+- Never collapse execution acceptance score, domain quality score and governance verdict into one score; report them separately.
 
 ## Never
 

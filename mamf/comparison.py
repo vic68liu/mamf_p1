@@ -56,6 +56,12 @@ def _agent_performance(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "accepted": bool(task.get("accepted")),
             "execution_verdict": task.get("evaluation_verdict"),
             "quality_score": _safe_float(evaluation.get("score", task.get("score"))),
+            "execution_acceptance_score": _safe_float(
+                task.get("execution_acceptance_score", evaluation.get("score", task.get("score")))
+            ),
+            "domain_quality_score": _safe_float(task.get("domain_quality_score")),
+            "domain_quality_assessment": task.get("domain_quality_assessment"),
+            "governance_verdict": task.get("governance_verdict"),
             "acceptance_rate": 1.0 if task.get("accepted") else 0.0,
             "reliability": 1.0 if task.get("completed") else 0.0,
             "duration_ms": _safe_float(task.get("duration_ms")),
@@ -547,6 +553,9 @@ def build_round_history_data(
                 "tava_status": summary.get("tava_status"),
                 "risk_gate_status": summary.get("risk_gate_status"),
                 "quality_average": summary.get("quality_average"),
+                "execution_acceptance_average": summary.get("execution_acceptance_average"),
+                "domain_quality_average": summary.get("domain_quality_average"),
+                "governance_pass_rate": summary.get("governance_pass_rate"),
                 "accepted_agent_count": summary.get("accepted_agent_count"),
                 "waiting_for_approval": summary.get("waiting_for_approval"),
                 "is_current": False,
@@ -572,6 +581,15 @@ def build_round_history_data(
             "tava_status": (current_result.get("verification") or {}).get("status"),
             "risk_gate_status": (current_result.get("risk_gate") or {}).get("status"),
             "quality_average": _summary_quality_average(current_result),
+            "execution_acceptance_average": (current_result.get("metrics") or {}).get(
+                "execution_acceptance_average", _summary_quality_average(current_result)
+            ),
+            "domain_quality_average": (current_result.get("metrics") or {}).get(
+                "domain_quality_average", _summary_domain_quality_average(current_result)
+            ),
+            "governance_pass_rate": (current_result.get("metrics") or {}).get(
+                "governance_pass_rate"
+            ),
             "accepted_agent_count": sum(
                 1 for task in current_result.get("tasks") or [] if task.get("accepted")
             ),
@@ -621,9 +639,28 @@ def _summary_quality_average(result: dict[str, Any]) -> float | None:
     for task in result.get("tasks") or []:
         evaluation = task.get("evaluation")
         if isinstance(evaluation, dict):
-            score = evaluation.get("score")
+            score = task.get("execution_acceptance_score", evaluation.get("score"))
             if isinstance(score, (int, float)) and not isinstance(score, bool):
                 scores.append(float(score))
+    if not scores:
+        return None
+    return round(sum(scores) / len(scores), 2)
+
+
+def _summary_domain_quality_average(result: dict[str, Any]) -> float | None:
+    scores = []
+    scorecards = result.get("quality_scorecards")
+    if isinstance(scorecards, dict):
+        for item in scorecards.values():
+            if isinstance(item, dict):
+                value = item.get("domain_quality_score")
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    scores.append(float(value))
+    if not scores:
+        for task in result.get("tasks") or []:
+            value = task.get("domain_quality_score")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                scores.append(float(value))
     if not scores:
         return None
     return round(sum(scores) / len(scores), 2)

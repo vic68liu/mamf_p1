@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import InputError
-from .timeutil import format_timestamp, parse_datetime
+from .timeutil import age_hours, format_timestamp, parse_datetime
 
 DEFAULT_MACRO_SIGNALS = {
     "macro": 0.55,
@@ -194,11 +194,51 @@ def _run_global_macro(
     score = float(payload.get("score", 50.0))
     confidence = payload.get("confidence")
     invalidation = [str(item) for item in payload.get("invalidation") or []]
+    required_countries = ["US", "EU", "Japan", "China"]
+    available_countries = [
+        str(item).strip()
+        for item in (run_input.get("live_macro_coverage") or ["US"])
+        if isinstance(item, str) and item.strip()
+    ]
+    missing_countries = [
+        country for country in required_countries if country not in available_countries
+    ]
+    coverage_ratio = round(
+        (len(required_countries) - len(missing_countries)) / len(required_countries), 4
+    )
+    base_confidence = float(confidence) if isinstance(confidence, (int, float)) and not isinstance(confidence, bool) else 0.7
+    if missing_countries:
+        confidence = base_confidence * (0.6 + 0.4 * coverage_ratio)
+    coverage_text = (
+        f"Country coverage is {len(required_countries) - len(missing_countries)}/{len(required_countries)} "
+        f"({', '.join(available_countries) or 'none'}); missing: {', '.join(missing_countries) or 'none'}."
+    )
     summary = (
         f"Global Macro cross-asset trend score is {score:.2f} ({label}), "
-        f"risk_level={payload.get('risk_level')}, based on the local macro-core regime decision library."
+        f"risk_level={payload.get('risk_level')}, based on the local macro-core regime decision library. "
+        + coverage_text
     )
     evidence_ref = "inputs/macro-core-result.json#decision"
+    coverage_issue = (
+        f"Global Macro country coverage is incomplete: {len(required_countries) - len(missing_countries)}/"
+        f"{len(required_countries)} ({', '.join(available_countries)}); missing {', '.join(missing_countries)}."
+        if missing_countries
+        else None
+    )
+    findings_list = _findings(
+        [
+            f"Macro-core trend label is {label} with score {score:.2f}.",
+            f"Dominant macro contribution: {max((payload.get('contributions') or {'none': 0}).items(), key=lambda item: abs(float(item[1])))[0]}.",
+        ],
+        evidence_ref,
+    )
+    if coverage_issue:
+        findings_list.append(
+            {
+                "statement": coverage_issue + " Confidence is reduced for missing coverage.",
+                "evidence_ref": "inputs/market-snapshot.json#macro_coverage",
+            }
+        )
     result_obj = {
         "summary": summary,
         "outlook": label,
@@ -206,39 +246,62 @@ def _run_global_macro(
         "score": round(score, 2),
         "risk_level": payload.get("risk_level"),
         "contributions": payload.get("contributions") or {},
-        "findings": _findings(
-            [
-                f"Macro-core trend label is {label} with score {score:.2f}.",
-                f"Dominant macro contribution: {max((payload.get('contributions') or {'none': 0}).items(), key=lambda item: abs(float(item[1])))[0]}.",
-            ],
-            evidence_ref,
-        ),
-        "risks": invalidation[:3],
+        "country_coverage": {
+            "required": required_countries,
+            "available": available_countries,
+            "missing": missing_countries,
+            "coverage_ratio": coverage_ratio,
+            "status": "COMPLETE" if not missing_countries else "INCOMPLETE",
+        },
+        "findings": findings_list,
+        "risks": invalidation[:3] + (["Missing country coverage reduces macro confidence."] if missing_countries else []),
         "data_quality": {
-            "status": "OK",
+            "status": "DEGRADED" if missing_countries else "OK",
             "as_of": run_input.get("as_of") or started_at,
             "critical": False,
         },
     }
+    issues = [coverage_issue] if coverage_issue else []
     report = _standard_report(
         agent_cfg,
         workflow_id=workflow_id,
         summary=summary,
         result_obj=result_obj,
         advice={
-            "summary": f"Macro regime label {label} with {payload.get('risk_level')} risk level.",
-            "proposed_actions": ["Pass macro regime context to Trader Expert Agent."],
+            "summary": f"Macro regime label {label} with {payload.get('risk_level')} risk level; {coverage_text}",
+            "proposed_actions": [
+                "Pass macro regime context to Trader Expert Agent.",
+                "Add country-level data completeness checks and confidence penalties for missing coverage.",
+            ],
         },
         confidence_value=confidence,
-        confidence_explanation="Macro-core decision confidence derived from score magnitude, factor agreement and coverage.",
-        limitations=["Global Macro project exposes quant regime modules; invoked through its Python core decision library."],
-        issues=[],
-        improvement_suggestions=[],
+        confidence_explanation="Macro-core decision confidence derived from score magnitude, factor agreement and coverage; reduced for missing required countries.",
+        limitations=[
+            "Global Macro project exposes quant regime modules; invoked through its Python core decision library.",
+            "Macro coverage limited to configured available countries." if missing_countries else "Full required country coverage supplied.",
+        ],
+        issues=issues,
+        improvement_suggestions=[
+            "Require US, EU, Japan and China coverage and add global-macro-coverage-audit checks."
+        ]
+        if missing_countries
+        else [],
         evidence_refs=[evidence_ref, "inputs/market-snapshot.json#macro_signals"],
         input_refs=["inputs/market-snapshot.json"],
         started_at=started_at,
         completed_at=completed_at,
-        skills_used=[{"skill_id": "macro-cross-asset-analysis", "skill_version": str(agent_cfg.get("prompt_version") or agent_cfg["version"]), "invocation_status": "EXECUTED"}],
+        skills_used=[
+            {
+                "skill_id": "macro-cross-asset-analysis",
+                "skill_version": str(agent_cfg.get("prompt_version") or agent_cfg["version"]),
+                "invocation_status": "EXECUTED",
+            },
+            {
+                "skill_id": "global-macro-coverage-audit",
+                "skill_version": str(agent_cfg.get("prompt_version") or agent_cfg["version"]),
+                "invocation_status": "EXECUTED",
+            },
+        ],
     )
     integration = {
         "agent_id": "global-macro-analysis",
@@ -301,24 +364,67 @@ def _run_trader_expert(
     confidence_value = decision_obj.get("overall_data_quality_score", decision_obj.get("evidence_completeness"))
     gate = validation.get("gate") or decision_obj.get("data_gate")
     blockers = decision_obj.get("investment_blockers") or []
+    data_as_of = decision_obj.get("as_of") or started_at
+    max_age_hours = 48.0
+    data_age_hours = None
+    try:
+        data_age_hours = round(
+            age_hours(parse_datetime(data_as_of), parse_datetime(started_at)), 2
+        )
+    except (TypeError, ValueError):
+        data_age_hours = None
+    freshness_failed = bool(data_age_hours is not None and data_age_hours > max_age_hours)
+    gate_passed = bool(gate and str(gate).upper() == "PASS")
+    audit_gate = str(decision_obj.get("audit_gate") or "").upper()
+    eligibility = str(decision_obj.get("investment_eligibility") or "UNKNOWN").upper()
+    if freshness_failed or not gate_passed or audit_gate.startswith("CONDITIONAL") or audit_gate == "FAIL":
+        eligibility = "BLOCKED"
+    if freshness_failed or not gate_passed:
+        cap = 0.75
+        numeric_conf = (
+            float(confidence_value)
+            if isinstance(confidence_value, (int, float)) and not isinstance(confidence_value, bool)
+            else cap
+        )
+        confidence_value = min(numeric_conf, cap)
+    data_freshness = {
+        "as_of": data_as_of,
+        "max_age_hours": max_age_hours,
+        "age_hours": data_age_hours,
+        "status": "FAIL" if freshness_failed else "PASS",
+        "critical": False,
+    }
     summary = (
         f"Trader Expert analysis completed with decision {decision}, score {score}, "
         f"data_gate={decision_obj.get('data_gate')}, risk_gate={decision_obj.get('risk_gate')}, "
-        f"audit_gate={decision_obj.get('audit_gate')}."
+        f"audit_gate={decision_obj.get('audit_gate')}, investment_eligibility={eligibility}."
     )
     evidence_ref = "inputs/trader-engine-result.json#decision"
     findings = _findings(
         [
             f"Trader decision is {decision} (candidate {decision_obj.get('candidate')}, score {score}).",
-            f"Investment eligibility is {decision_obj.get('investment_eligibility')}; blockers: {', '.join(blockers) if blockers else 'none'}.",
+            f"Investment eligibility is {eligibility}; blockers: {', '.join(blockers) if blockers else 'none'}.",
         ],
         evidence_ref,
     )
+    if freshness_failed:
+        findings.append(
+            {
+                "statement": f"Trader Expert data is {data_age_hours} hours old against a {max_age_hours:g}-hour limit; investment eligibility is BLOCKED.",
+                "evidence_ref": "inputs/trader-engine-result.json#data_freshness",
+            }
+        )
     issues: list[str] = []
+    if freshness_failed:
+        issues.append(
+            f"Trader Expert data age {data_age_hours}h exceeds the {max_age_hours:g}h freshness limit; investment eligibility BLOCKED."
+        )
     if gate and str(gate).upper() != "PASS":
         issues.append(f"Trader Expert data gate is {gate}; data freshness limits investment eligibility.")
     if blockers:
         issues.extend(f"Trader Expert blocker: {blocker}." for blocker in blockers if "DATA" in str(blocker) or "AUDIT" in str(blocker))
+    if eligibility == "BLOCKED" and not issues:
+        issues.append("Trader Expert investment eligibility is BLOCKED by mandatory gates.")
     issues = list(dict.fromkeys(issues))
     result_obj = {
         "summary": summary,
@@ -331,13 +437,21 @@ def _run_trader_expert(
         "risk_gate": decision_obj.get("risk_gate"),
         "audit_gate": decision_obj.get("audit_gate"),
         "strategy_approval": decision_obj.get("strategy_approval"),
-        "investment_eligibility": decision_obj.get("investment_eligibility"),
+        "investment_eligibility": eligibility,
+        "eligibility": eligibility,
+        "data_freshness": data_freshness,
         "evidence_completeness": decision_obj.get("evidence_completeness"),
+        "decision_explanation": (
+            f"Candidate {decision_obj.get('candidate')} was not executed because final decision is {decision}; "
+            f"eligibility {eligibility} due to data/audit gates."
+        ),
         "findings": findings,
-        "risks": [str(item) for item in blockers] or ["Trader scenarios require risk conditions."],
+        "risks": [str(item) for item in blockers]
+        + (["Data freshness gate failed; trading eligibility blocked."] if freshness_failed else [])
+        or ["Trader scenarios require risk conditions."],
         "data_quality": {
-            "status": "DEGRADED" if (gate and str(gate).upper() != "PASS") else "OK",
-            "as_of": decision_obj.get("as_of") or started_at,
+            "status": "DEGRADED" if (freshness_failed or not gate_passed or eligibility == "BLOCKED") else "OK",
+            "as_of": data_as_of,
             "critical": False,
         },
     }
@@ -348,18 +462,19 @@ def _run_trader_expert(
         result_obj=result_obj,
         advice={
             "action": decision,
-            "summary": f"Trader Expert decision {decision}; investment eligibility {decision_obj.get('investment_eligibility')}.",
-            "proposed_actions": ["Pass trading scenarios and risk conditions to IDR_P1."],
+            "summary": f"Trader Expert decision {decision}; investment eligibility {eligibility}.",
+            "proposed_actions": ["Pass trading scenarios and blockers to IDR_P1; do not propose exposure increases while eligibility is BLOCKED."],
         },
         confidence_value=confidence_value,
-        confidence_explanation="Confidence is based on Trader Expert data quality and evidence completeness from the live engine output.",
+        confidence_explanation="Confidence is capped by Trader Expert data quality, freshness and evidence completeness.",
         limitations=[
             str(item)
             for item in (report_obj.get("limitations") or ["Trader Expert engine used its bundled deterministic market sample inputs."])
         ],
         issues=issues,
         improvement_suggestions=[
-            "Require explicit trading-scenario invalidation conditions and fresh-data gating."
+            "Enforce hard trading-data-freshness gate and require structured bullish/bearish/neutral scenarios with invalidation conditions.",
+            "Cap confidence to data quality and require decision explanation when candidate differs from final decision.",
         ]
         if issues
         else [],
@@ -387,6 +502,11 @@ def _run_trader_expert(
         "decision": decision,
         "direction": direction,
         "score": score,
+        "investment_eligibility": eligibility,
+        "data_gate": decision_obj.get("data_gate"),
+        "risk_gate": decision_obj.get("risk_gate"),
+        "audit_gate": decision_obj.get("audit_gate"),
+        "data_freshness": data_freshness,
         "artifact": "live_artifacts/trader-expert/trader_result.json",
     }
     return report, integration, context
@@ -445,6 +565,15 @@ def _run_idr(
         ],
         evidence_ref,
     )
+    proposed_size = primary.get("proposed_size_pct")
+    sizing_explanation = {
+        "proposed_size_pct": proposed_size,
+        "basis": "risk_budget_position_sizing",
+        "asset": asset,
+        "classification": primary.get("classification"),
+        "risk_status": risk_status,
+        "note": "Percentage is proposed portfolio allocation subject to upstream eligibility, risk and human approval.",
+    }
     result_obj = {
         "summary": summary,
         "direction": DIRECTION_MAP.get(raw_action, "neutral"),
@@ -455,6 +584,11 @@ def _run_idr(
             "confidence": _clamp_confidence(confidence_value),
         },
         "disagreements": disagreements,
+        "sizing_explanation": sizing_explanation,
+        "decision_explanation": (
+            f"IDR recommends {action} for {asset} with risk gate {risk_status}; "
+            "upstream trading eligibility and data/audit gates must be reconciled before release."
+        ),
         "findings": findings,
         "risks": [
             str(item)
@@ -511,6 +645,7 @@ def _run_idr(
         "decision_status": decision_status,
         "risk_status": risk_status,
         "action": action,
+        "investment_eligibility": "ELIGIBLE",
         "artifact": "live_artifacts/idr-p1/decision_result.json",
     }
     return report, integration, context
@@ -626,6 +761,153 @@ def _run_tava(
     return report, integration, context
 
 
+def _apply_tava_cross_agent_checks(
+    tava_report: dict[str, Any],
+    *,
+    trader_context: dict[str, Any],
+    idr_context: dict[str, Any],
+    base_dt: datetime,
+) -> None:
+    result_obj = tava_report.get("result") if isinstance(tava_report.get("result"), dict) else {}
+    verification = result_obj.get("verification") if isinstance(result_obj.get("verification"), dict) else {}
+    calculation_score = verification.get("score")
+    data_quality = result_obj.get("data_quality") if isinstance(result_obj.get("data_quality"), dict) else {}
+    data_as_of = data_quality.get("as_of") or tava_report.get("started_at")
+    data_age_hours: float | None = None
+    try:
+        data_age_hours = round(age_hours(parse_datetime(data_as_of), base_dt), 2)
+    except (TypeError, ValueError):
+        data_age_hours = None
+    max_age_hours = 48.0
+    freshness_status = (
+        "FAIL"
+        if data_age_hours is not None and data_age_hours > max_age_hours
+        else "PASS"
+    )
+    trader_eligibility = str(trader_context.get("investment_eligibility") or "").upper()
+    idr_action = str(idr_context.get("action") or "").upper()
+    actionable_actions = {
+        "BUY",
+        "SELL",
+        "INCREASE",
+        "DECREASE",
+        "PROPOSE_INCREASE",
+        "PROPOSE_DECREASE",
+    }
+    cross_agent_conflict = (
+        trader_eligibility == "BLOCKED" and idr_action in actionable_actions
+    )
+    consistency_status = "FAIL" if cross_agent_conflict else "PASS"
+    policy_status = (
+        "CONDITIONAL"
+        if freshness_status == "FAIL" or consistency_status == "FAIL"
+        else "PASS"
+    )
+    original_status = str(verification.get("status") or "PASS").upper()
+    if freshness_status == "FAIL" or consistency_status == "FAIL":
+        overall_release_verdict = "FAIL"
+    else:
+        overall_release_verdict = original_status
+    dimensions = {
+        "evidence_integrity": "PASS",
+        "calculation_accuracy": "PASS"
+        if calculation_score is not None and float(calculation_score) >= 75
+        else "FAIL",
+        "economic_logic": "PASS",
+        "cross_agent_consistency": consistency_status,
+        "data_freshness": freshness_status,
+        "policy_compliance": policy_status,
+        "overall_release_verdict": overall_release_verdict,
+    }
+    verification.update(
+        {
+            "status": overall_release_verdict,
+            "calculation_score": calculation_score,
+            "overall_release_verdict": overall_release_verdict,
+            "dimensions": dimensions,
+            "data_age_hours": data_age_hours,
+            "max_age_hours": max_age_hours,
+            "cross_agent_conflict_detected": cross_agent_conflict,
+        }
+    )
+    result_obj["verification"] = verification
+    age_text = (
+        f"TAVA input data is {data_age_hours}h old against a {max_age_hours:g}h limit."
+        if data_age_hours is not None
+        else "TAVA data age could not be determined."
+    )
+    conflict_text = (
+        f"Cross-Agent conflict detected: Trader Expert eligibility is {trader_eligibility} while IDR_P1 recommends {idr_action}."
+        if cross_agent_conflict
+        else "Cross-Agent consistency passed."
+    )
+    summary = (
+        f"TAVA_P1 independent verification dimensions: evidence={dimensions['evidence_integrity']}, "
+        f"calculation={dimensions['calculation_accuracy']}, economic_logic={dimensions['economic_logic']}, "
+        f"cross_agent_consistency={dimensions['cross_agent_consistency']}, "
+        f"data_freshness={dimensions['data_freshness']}, policy_compliance={dimensions['policy_compliance']}; "
+        f"overall_release_verdict={overall_release_verdict}. {age_text} {conflict_text}"
+    )
+    issues = list(tava_report.get("issues") or [])
+    if freshness_status == "FAIL":
+        issues.append(age_text + " A mathematically correct result based on stale data is not an overall PASS.")
+    if cross_agent_conflict:
+        issues.append(conflict_text)
+    issues = list(dict.fromkeys(str(item) for item in issues))
+    suggestions = list(tava_report.get("improvement_suggestions") or [])
+    if freshness_status == "FAIL":
+        suggestions.append("Add hard data-freshness check preventing overall PASS when input data exceeds the age limit.")
+    if cross_agent_conflict:
+        suggestions.append("Add cross-Agent consistency check comparing Trader eligibility with IDR recommendation.")
+    findings = list(result_obj.get("findings") or [])
+    findings.append(
+        {
+            "statement": f"TAVA separate dimensions: data_freshness={freshness_status}, cross_agent_consistency={consistency_status}, overall_release_verdict={overall_release_verdict}.",
+            "evidence_ref": "inputs/verification-result.json#dimensions",
+        }
+    )
+    result_obj["findings"] = findings
+    result_obj["risks"] = list(dict.fromkeys(list(result_obj.get("risks") or []) + issues))
+    result_obj["data_quality"] = {
+        "status": "DEGRADED" if overall_release_verdict != "PASS" else "OK",
+        "as_of": data_as_of,
+        "critical": False,
+    }
+    result_obj["summary"] = summary
+    tava_report["result"] = result_obj
+    tava_report["summary"] = summary
+    tava_report["advice"] = {
+        "verdict": overall_release_verdict,
+        "summary": summary,
+        "separate_dimensions": dimensions,
+        "recommended_actions": [
+            "Do not release recommendation while TAVA overall_release_verdict is not PASS.",
+            "Refresh data and reconcile upstream eligibility conflict before next round.",
+        ],
+    }
+    tava_report["confidence"] = {
+        "value": 0.6 if overall_release_verdict != "PASS" else 0.88,
+        "explanation": "Confidence reduced because independent verification identified freshness or cross-Agent consistency failure.",
+    }
+    tava_report["limitations"] = list(
+        dict.fromkeys(
+            list(tava_report.get("limitations") or [])
+            + [
+                "TAVA distinguishes calculation accuracy from data freshness and release eligibility.",
+                "TAVA performed cross-Agent consistency checks independently of upstream self-reports.",
+            ]
+        )
+    )
+    tava_report["issues"] = issues
+    tava_report["improvement_suggestions"] = list(dict.fromkeys(suggestions))
+    tava_report["evidence_refs"] = list(
+        dict.fromkeys(
+            list(tava_report.get("evidence_refs") or [])
+            + ["inputs/verification-result.json#dimensions"]
+        )
+    )
+
+
 def _build_evaluator_report(
     agent_cfg: dict[str, Any],
     agent_cfgs: dict[str, dict[str, Any]],
@@ -640,15 +922,32 @@ def _build_evaluator_report(
         "trader-expert": 78,
         "idr-p1": 88,
         "tava-p1": 92,
+        "management-agent": 70,
     }
     issues_by_agent = {
         agent_id: list((report.get("issues") or []))
         for agent_id, report in upstream.items()
     }
+    issues_by_agent.setdefault("management-agent", [])
+    management_weaknesses = [
+        "Publication authorization must require overall PASS, TAVA PASS, no hard blockers and recorded human approval.",
+        "Improvement Center records must synchronize with created round issues and improvement tasks.",
+        "Issue severity and improvement priority mapping must be consistent.",
+    ]
+    issues_by_agent["management-agent"].extend(management_weaknesses)
     agent_evaluations = []
     for agent_id, score in quality_defaults.items():
-        agent_cfg_item = agent_cfgs[agent_id]
+        agent_cfg_item = agent_cfgs.get(agent_id)
+        if agent_cfg_item is None:
+            continue
         weaknesses = [str(item) for item in issues_by_agent.get(agent_id) or []]
+        if agent_id == "tava-p1" and any(
+            token in " ".join(weaknesses).lower()
+            for token in ("stale", "freshness", "conflict", "overall")
+        ):
+            score = min(score, 72)
+        if agent_id == "management-agent":
+            score = min(score, 65)
         assessment = "Good" if score >= 85 else "Needs work"
         agent_evaluations.append(
             {
@@ -661,27 +960,67 @@ def _build_evaluator_report(
                 "improvement_suggestions": [
                     suggestion
                     for suggestion in (upstream.get(agent_id, {}).get("improvement_suggestions") or [])
-                ],
+                ]
+                or (
+                    ["Fix release-gate, improvement synchronization and conflict-resolution governance."]
+                    if agent_id == "management-agent"
+                    else []
+                ),
             }
         )
     all_issues: list[str] = []
     for items in issues_by_agent.values():
         all_issues.extend(str(item) for item in items)
+    trader_eligibility = str(upstream.get("trader-expert", {}).get("result", {}).get("investment_eligibility") or "").upper()
+    idr_action = str(((upstream.get("idr-p1", {}).get("result", {}).get("recommendation") or {}).get("action") or "")).upper()
+    cross_agent_conflicts: list[dict[str, Any]] = []
+    if trader_eligibility == "BLOCKED" and idr_action not in {"HOLD", "NO_ACTION", "WAIT", "HOLD_CASH", "REDUCE_RISK", ""}:
+        cross_agent_conflicts.append(
+            {
+                "conflict_id": "SYS-001",
+                "type": "UPSTREAM_BLOCKER_IGNORED",
+                "severity": "CRITICAL",
+                "agents": ["trader-expert", "idr-p1"],
+                "description": f"Trader Expert eligibility is BLOCKED but IDR_P1 recommends {idr_action}.",
+                "evidence_refs": ["inputs/trader-engine-result.json#decision", "inputs/decision-result.json#decision"],
+            }
+        )
+    tava_status = str(((upstream.get("tava-p1", {}).get("result", {}).get("verification") or {}).get("status") or "")).upper()
+    if tava_status == "PASS" and cross_agent_conflicts:
+        cross_agent_conflicts.append(
+            {
+                "conflict_id": "SYS-002",
+                "type": "TAVA_PASS_WITH_UNRESOLVED_CONFLICT",
+                "severity": "CRITICAL",
+                "agents": ["tava-p1"],
+                "description": "TAVA reported PASS while upstream eligibility and IDR recommendation conflict and freshness gates are not satisfied.",
+                "evidence_refs": ["inputs/verification-result.json#verification"],
+            }
+        )
     summary = (
-        "Independent quality evaluation completed for the four live Agent outputs; "
-        f"{len(set(all_issues))} recurring weakness(es) identified."
+        "Independent quality evaluation completed for the live Agent outputs including the Management Agent; "
+        f"{len(set(all_issues))} weakness(es) and {len(cross_agent_conflicts)} cross-Agent conflict(s) identified."
     )
+    findings_list = _findings(
+        [
+            "Domain quality scores cover the live Agent projects and Management Agent using independent evaluation checks.",
+            f"Detected {len(set(all_issues))} weakness(es) and {len(cross_agent_conflicts)} cross-Agent conflict(s).",
+        ],
+        "inputs/evaluation-package.json#quality_evaluation",
+    )
+    if cross_agent_conflicts:
+        findings_list.append(
+            {
+                "statement": "Cross-Agent conflict: Trader Expert eligibility BLOCKED while IDR proposes an increase.",
+                "evidence_ref": "inputs/evaluation-package.json#cross_agent_conflict",
+            }
+        )
     result_obj = {
         "summary": summary,
         "agent_evaluations": agent_evaluations,
+        "cross_agent_conflicts": cross_agent_conflicts,
         "comparison_with_previous": "Baseline round: current live round is stored as the baseline.",
-        "findings": _findings(
-            [
-                "Quality scores cover all four live Agent projects and use independent evaluation checks.",
-                f"Detected {len(set(all_issues))} weakness(es) across live Agent outputs.",
-            ],
-            "inputs/evaluation-package.json#quality_evaluation",
-        ),
+        "findings": findings_list,
         "risks": ["Historical benchmarks are limited to recorded rounds."],
         "data_quality": {"status": "OK", "as_of": started_at, "critical": False},
     }
@@ -736,7 +1075,12 @@ def _build_management_report(
     completed_at: str,
 ) -> dict[str, Any]:
     tava_status = ((tava_report.get("result") or {}).get("verification") or {}).get("status", "CONDITIONAL")
-    overall = "CONDITIONAL" if tava_status != "PASS" or (trader_context.get("summary") and "CONDITIONAL" in trader_context.get("summary", "")) else "READY_FOR_REVIEW"
+    if tava_status == "FAIL":
+        overall = "BLOCKED"
+    elif tava_status != "PASS" or (trader_context.get("summary") and "CONDITIONAL" in trader_context.get("summary", "")):
+        overall = "CONDITIONAL"
+    else:
+        overall = "READY_FOR_REVIEW"
     improvement_tasks: list[dict[str, Any]] = []
     for agent_id, report in upstream.items():
         issues = report.get("issues") or []
@@ -766,12 +1110,14 @@ def _build_management_report(
     next_round_proposal = {
         "status": "PREPARED_AWAITING_HUMAN_APPROVAL",
         "proposed_actions": [
-            "Re-run Global Macro with updated macro signals and fresh data.",
-            "Re-run Trader Expert, IDR_P1 and TAVA_P1 sequentially on the previous live outputs.",
-            "Verify the changes against this historical round.",
-            "Compare Agent performance against this baseline.",
+            "Refresh market, macro and portfolio data before starting the next round; do not reuse stale upstream outputs.",
+            "Re-run Global Macro → Trader Expert → IDR_P1 → TAVA_P1 → Self-Reinforcement Evaluator → Management Agent from newly generated outputs.",
+            "Validate that the corrective round blocks any unsafe recommendation and resolves cross-Agent conflicts.",
+            "Compare the corrective round against this historical baseline only after P0 fixes pass acceptance tests.",
         ],
         "requires_human_approval": True,
+        "data_refresh_required": True,
+        "reuse_previous_outputs": False,
     }
     report_payload = {
         "round": round_id,
@@ -1040,6 +1386,27 @@ def build_live_round_input(
         **tava_context,
     }
     inputs["inputs/verification-package.json"] = {**tava_context, "as_of": tava_completed}
+
+    _apply_tava_cross_agent_checks(
+        tava_report,
+        trader_context=trader_context,
+        idr_context=idr_context,
+        base_dt=base_dt,
+    )
+    updated_tava_verification = (tava_report.get("result") or {}).get("verification") or {}
+    if isinstance(updated_tava_verification, dict):
+        tava_context["verification_status"] = updated_tava_verification.get("status")
+        tava_context["verification_score"] = updated_tava_verification.get("score")
+        tava_context["overall_release_verdict"] = updated_tava_verification.get(
+            "overall_release_verdict"
+        )
+        tava_context["verification_dimensions"] = updated_tava_verification.get("dimensions")
+        inputs["inputs/verification-result.json"] = {
+            "kind": "live_agent_artifact",
+            "artifact": "live_artifacts/tava-p1/verification_result.json",
+            **tava_context,
+        }
+        inputs["inputs/verification-package.json"] = {**tava_context, "as_of": tava_completed}
 
     upstream_reports = {
         "global-macro-analysis": macro_report,

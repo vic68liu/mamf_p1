@@ -53,6 +53,7 @@ def evaluate_result(
     conditions: list[str] = list(validation.get("conditions", []))
     hard_violations: list[str] = list(validation.get("hard_violations", []))
     evaluated_at = context.get("evaluated_at") or envelope.get("as_of") or ""
+    efficiency_incomplete = False
 
     def build_evaluation(
         dimensions: dict[str, float],
@@ -77,6 +78,7 @@ def evaluate_result(
             "accepted": accepted,
             "conditions": conditions,
             "hard_policy_violations": hard_violations,
+            "efficiency_incomplete": efficiency_incomplete,
             "findings": assign_evaluation_finding_ids(all_findings, envelope["task_id"]),
             "human_approval_required": verdict != "ACCEPTED",
         }
@@ -246,6 +248,7 @@ def evaluate_result(
         missing_metrics = True
 
     if missing_metrics:
+        efficiency_incomplete = True
         findings.append(
             make_finding(
                 "MISSING_EXECUTION_METRICS",

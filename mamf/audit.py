@@ -38,13 +38,22 @@ def audit_result_invariants(result: dict[str, Any]) -> dict[str, Any]:
         human_required is True,
         f"human_approval_required={human_required!r}",
     )
+    human_approval = result.get("human_approval") or {}
     check(
         "publication_gate",
         not (
             publication_allowed is True
-            and status not in {"READY_FOR_REVIEW", "CONDITIONAL"}
+            and status != "READY_FOR_REVIEW"
         ),
         f"publication_allowed={publication_allowed!r}, status={status!r}",
+    )
+    check(
+        "human_approval_required_for_publication",
+        not (
+            publication_allowed is True
+            and human_approval.get("approved") is not True
+        ),
+        f"publication_allowed={publication_allowed!r}, human_approval.approved={human_approval.get('approved')!r}",
     )
     check(
         "veto_blocks_publication",
@@ -54,7 +63,7 @@ def audit_result_invariants(result: dict[str, Any]) -> dict[str, Any]:
     check(
         "tava_fail_blocks_publication",
         not (
-            verification.get("status") == "FAIL" and publication_allowed is True
+            verification.get("status") != "PASS" and publication_allowed is True
         ),
         f"tava_status={verification.get('status')!r}, publication_allowed={publication_allowed!r}",
     )

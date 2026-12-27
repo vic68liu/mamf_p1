@@ -29,7 +29,10 @@ def _codes(result: dict) -> list[str]:
 def test_tc001_all_agents_available(config: dict, sample_run: dict, tmp_path: Path) -> None:
     result = _run(config, sample_run, tmp_path)
     assert result["status"] == "READY_FOR_REVIEW"
-    assert result["publication_allowed"] is True
+    assert result["publication_allowed"] is False
+    assert result["review_allowed"] is True
+    assert result["release_status"] == "INTERNAL_REVIEW_ONLY"
+    assert "HUMAN_APPROVAL_NOT_RECORDED" in result["publication_block_reasons"]
     assert result["human_approval_required"] is True
     assert result["risk_gate"]["status"] == "APPROVED"
     assert result["verification"]["status"] == "PASS"
@@ -188,7 +191,9 @@ def test_tc009_tava_conditional_requires_human_review(
     tava["summary"] = "Independent verification passed with conditions."
     result = _run(config, sample_run, tmp_path)
     assert result["status"] == "CONDITIONAL"
-    assert result["publication_allowed"] is True
+    assert result["publication_allowed"] is False
+    assert result["review_allowed"] is True
+    assert "OVERALL_STATUS_CONDITIONAL" in result["publication_block_reasons"]
     assert result["human_approval_required"] is True
     assert result["verification"]["verified"] is False
     assert result["verification"]["human_review_required"] is True

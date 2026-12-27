@@ -32,7 +32,7 @@ steps:
     agent_id: tava-p1
     task_type: INDEPENDENT_VERIFICATION
     depends_on:
-      - idr-p1
+      - trader-expert
     required: true
     priority: high
   - task_id: TASK-20005
@@ -47,5 +47,6 @@ steps:
     task_type: MANAGEMENT_CONSOLIDATION
     depends_on:
       - self-reinforcement-evaluator
+      - idr-p1
     required: true
     priority: high

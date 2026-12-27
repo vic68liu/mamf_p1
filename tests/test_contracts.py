@@ -121,7 +121,8 @@ def test_stale_data_is_conditional(sample_run: dict, config: dict, tmp_path) -> 
     assert "STALE_DATA" in result["conditions"]
     assert "STALE_DATA" in [finding["code"] for finding in result["findings"]]
     assert result["status"] == "CONDITIONAL"
-    assert result["publication_allowed"] is True
+    assert result["publication_allowed"] is False
+    assert result["review_allowed"] is True
 
 
 def test_critical_stale_data_blocks_task(sample_run: dict, config: dict, tmp_path) -> None:

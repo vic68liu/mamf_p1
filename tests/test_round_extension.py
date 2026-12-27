@@ -75,7 +75,9 @@ def test_round_workflow_runs_all_agents_and_consolidates(tmp_path) -> None:
     result = _run_round(config, data, tmp_path)
     assert result["workflow_id"] == "trading-analysis-round"
     assert result["status"] == "CONDITIONAL"
-    assert result["publication_allowed"] is True
+    assert result["publication_allowed"] is False
+    assert result["review_allowed"] is True
+    assert "OVERALL_STATUS_CONDITIONAL" in result["publication_block_reasons"]
     assert result["human_approval_required"] is True
     assert result["waiting_for_approval"] is True
     assert result["next_round_approval_required"] is True
@@ -99,6 +101,9 @@ def test_round_workflow_runs_all_agents_and_consolidates(tmp_path) -> None:
     assert "Re-run macro analysis using updated market data." in result["next_round_proposal"]["proposed_actions"]
     assert len(result["issues"]) == 3
     assert len(result["improvement_tasks"]) == 3
+    assert result["improvement_center"]["open_count"] == 3
+    assert len(result["improvement_center"]["round_improvement_tasks"]) == 3
+    assert result["improvement_center"]["pipeline"]["awaiting_approval"] == 3
     assert {task["agent_id"] for task in result["improvement_tasks"]} == {
         "global-macro-analysis",
         "trader-expert",
@@ -139,9 +144,16 @@ def test_four_core_agents_are_triggered_strictly_sequentially(tmp_path) -> None:
     tasks = result["tasks"]
     assert [task["agent_id"] for task in tasks] == expected_chain
     assert tasks[0]["dependencies"] == []
-    for previous, current in zip(expected_chain, expected_chain[1:]):
-        current_task = _task(result, current)
-        assert current_task["dependencies"] == [previous]
+    expected_dependencies = {
+        "global-macro-analysis": [],
+        "trader-expert": ["global-macro-analysis"],
+        "idr-p1": ["trader-expert"],
+        "tava-p1": ["trader-expert"],
+        "self-reinforcement-evaluator": ["tava-p1"],
+        "management-agent": ["self-reinforcement-evaluator", "idr-p1"],
+    }
+    for agent_id in expected_chain:
+        assert _task(result, agent_id)["dependencies"] == expected_dependencies[agent_id]
 
     events = EventStore(tmp_path).events
     started = [

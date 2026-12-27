@@ -38,6 +38,7 @@ agents:
     model_config_ref: macro-v1.2
     skills:
       - macro-cross-asset-analysis
+      - global-macro-coverage-audit
       - liquidity-analysis
       - geopolitical-risk-review
     execution:
@@ -174,7 +175,7 @@ agents:
       - verification_score
       - blocking_reasons
     dependencies:
-      - idr-p1
+      - trader-expert
     output_schema: standard-agent-report-v1
     model_config_ref: tava-p1-v1.0
     skills:
@@ -272,6 +273,7 @@ agents:
       - next_round_proposal
     dependencies:
       - self-reinforcement-evaluator
+      - idr-p1
     output_schema: standard-agent-report-v1
     model_config_ref: manager-v1.1
     skills:

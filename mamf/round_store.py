@@ -19,13 +19,31 @@ def _safe_name(value: str) -> str:
 
 
 def _quality_average(result: dict[str, Any]) -> float | None:
+    """Execution acceptance average (contract/execution quality only)."""
     scores = []
     for task in result.get("tasks") or []:
-        evaluation = task.get("evaluation")
-        if isinstance(evaluation, dict):
-            score = evaluation.get("score")
-            if isinstance(score, (int, float)) and not isinstance(score, bool):
-                scores.append(float(score))
+        value = task.get("execution_acceptance_score", (task.get("evaluation") or {}).get("score") if isinstance(task.get("evaluation"), dict) else task.get("score"))
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            scores.append(float(value))
+    if not scores:
+        return None
+    return round(sum(scores) / len(scores), 2)
+
+
+def _domain_quality_average(result: dict[str, Any]) -> float | None:
+    scorecards = result.get("quality_scorecards")
+    scores: list[float] = []
+    if isinstance(scorecards, dict):
+        for item in scorecards.values():
+            if isinstance(item, dict):
+                value = item.get("domain_quality_score")
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    scores.append(float(value))
+    if not scores:
+        for task in result.get("tasks") or []:
+            value = task.get("domain_quality_score")
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                scores.append(float(value))
     if not scores:
         return None
     return round(sum(scores) / len(scores), 2)
@@ -316,7 +334,9 @@ def build_round_snapshot(
         "findings_count": len(result.get("findings") or []),
         "tava_status": (result.get("verification") or {}).get("status"),
         "risk_gate_status": (result.get("risk_gate") or {}).get("status"),
-        "quality_average": _quality_average(result),
+        "execution_acceptance_average": _quality_average(result),
+        "domain_quality_average": _domain_quality_average(result),
+        "governance_pass_rate": (result.get("metrics") or {}).get("governance_pass_rate"),
         "waiting_for_approval": bool(result.get("waiting_for_approval", True)),
         "next_round_proposed": isinstance(result.get("next_round_proposal"), dict),
     }
@@ -522,7 +542,10 @@ class RoundStore:
             "findings_count": summary.get("findings_count", 0),
             "tava_status": summary.get("tava_status"),
             "risk_gate_status": summary.get("risk_gate_status"),
-            "quality_average": summary.get("quality_average"),
+            "execution_acceptance_average": summary.get("execution_acceptance_average"),
+            "domain_quality_average": summary.get("domain_quality_average"),
+            "governance_pass_rate": summary.get("governance_pass_rate"),
+            "quality_average": summary.get("execution_acceptance_average"),
             "accepted_agent_count": summary.get("accepted_agent_count", 0),
             "waiting_for_approval": summary.get("waiting_for_approval"),
             "release_id": (round_meta.get("release") or {}).get("release_id")

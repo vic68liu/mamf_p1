@@ -233,6 +233,11 @@ def render_dashboard(result: dict[str, Any]) -> str:
     next_round_proposal = result.get("next_round_proposal")
     target_data = result.get("target_instruments") or {}
     target_results = list(target_data.get("results") or [])
+    conflicts = result.get("conflicts") or []
+    quality_scorecards = result.get("quality_scorecards") or {}
+    publication_block_reasons = result.get("publication_block_reasons") or []
+    review_allowed = result.get("review_allowed")
+    release_status = result.get("release_status")
     run_status = result.get("status")
     run_id = result.get("run_id")
     run_timestamp = result.get("run_timestamp")
@@ -306,7 +311,10 @@ def render_dashboard(result: dict[str, Any]) -> str:
             _kpi("Risk Gate", risk_gate.get("status"), _status_tone(risk_gate.get("status"))),
             _kpi("TAVA Verification", verification.get("status"), _status_tone(verification.get("status"))),
             _kpi("Publication Allowed", result.get("publication_allowed"), "good" if result.get("publication_allowed") else "bad"),
-            _kpi("Human Approval", "Required" if result.get("human_approval_required") else "Optional", "warn"),
+            _kpi("Review Allowed", review_allowed, "good" if review_allowed else "bad"),
+            _kpi("Release Status", release_status, "good" if release_status == "RELEASE_AUTHORIZED" else "warn" if release_status == "INTERNAL_REVIEW_ONLY" else "bad"),
+            _kpi("Human Approval", "Approved" if human_approval.get("approved") else "Required", "good" if human_approval.get("approved") else "warn"),
+            _kpi("Cross-Agent Conflicts", len(conflicts), "bad" if any(str(c.get("severity")).upper() == "CRITICAL" for c in conflicts) else "neutral"),
         ]
     )
 
@@ -542,22 +550,27 @@ def render_dashboard(result: dict[str, Any]) -> str:
         agent_id = task.get("agent_id")
         agent_metrics = (metrics.get("agents") or {}).get(agent_id) or {}
         evaluation = task.get("evaluation") if isinstance(task.get("evaluation"), dict) else {}
-        score_value = evaluation.get("score", task.get("score"))
+        scorecard = quality_scorecards.get(agent_id) if isinstance(quality_scorecards, dict) else {}
+        acceptance_score = task.get("execution_acceptance_score", evaluation.get("score", task.get("score")))
+        domain_score = (scorecard or {}).get("domain_quality_score", task.get("domain_quality_score"))
+        governance_verdict = (scorecard or {}).get("governance_verdict", task.get("governance_verdict"))
         performance_rows.append(
             "<tr>"
             f"<td>{_e(task.get('agent_name'))}<div class=\"muted\">{_e(agent_id)} · v{_e(task.get('agent_version'))}</div></td>"
-            f"<td>{_score(score_value)}</td>"
+            f"<td>{_score(acceptance_score)}<div class=\"muted\">execution/contract</div></td>"
+            f"<td>{_score(domain_score)}<div class=\"muted\">{_e((scorecard or {}).get('domain_quality_assessment'))}</div></td>"
+            f"<td>{_badge(governance_verdict)}</td>"
             f"<td>{_rate(agent_metrics.get('acceptance_rate'))}</td>"
             f"<td>{_rate(agent_metrics.get('success_rate'))}</td>"
             f"<td>{_e(task.get('duration_ms'))} ms</td>"
             f"<td>{_e(agent_metrics.get('p95_execution_time_ms'))} ms</td>"
-            f"<td>{_e(task.get('token_usage'))}</td>"
+            f"<td>{_e(task.get('token_usage'))}{' · incomplete' if task.get('efficiency_incomplete') else ''}</td>"
             f"<td>{_rate(agent_metrics.get('regression_rate'))}</td>"
             f"<td>{_rate(agent_metrics.get('evidence_coverage'))}</td>"
             f"<td>{_e(task.get('prompt_version'))}</td>"
             "</tr>"
         )
-    performance_rows_html = "".join(performance_rows) or '<tr><td colspan="10">No per-Agent performance data.</td></tr>'
+    performance_rows_html = "".join(performance_rows) or '<tr><td colspan="12">No per-Agent performance data.</td></tr>'
 
     version_rows: list[str] = []
     for task in tasks:
@@ -753,7 +766,9 @@ def render_dashboard(result: dict[str, Any]) -> str:
                 ("Accepted Agents", item.get("accepted_agent_count")),
                 ("Identified issues", item.get("issue_count")),
                 ("Improvement tasks", item.get("improvement_task_count")),
-                ("Quality average", item.get("quality_average")),
+                ("Execution acceptance average", item.get("execution_acceptance_average", item.get("quality_average"))),
+                ("Domain quality average", item.get("domain_quality_average")),
+                ("Governance pass rate", item.get("governance_pass_rate")),
                 ("TAVA status", item.get("tava_status")),
                 ("Waiting for approval", item.get("waiting_for_approval")),
             ])}</div></div>'
@@ -933,18 +948,35 @@ def render_dashboard(result: dict[str, Any]) -> str:
         )
         price = item.get("latest_price")
         price_text = f"{_e(price)} ({_e(item.get('price_date'))})" if price is not None else "N/A"
+        html_href = (links.get("html") if isinstance(links, dict) else None) or (
+            reports.get("html") if isinstance(reports, dict) else None
+        )
+        json_href = (links.get("json") if isinstance(links, dict) else None) or (
+            reports.get("json") if isinstance(reports, dict) else None
+        )
+        ticker_html = (
+            f'<a href="{_e(html_href)}" target="_blank" rel="noopener"><strong>{_e(item.get("ticker"))}</strong></a>'
+            if html_href
+            else f"<strong>{_e(item.get('ticker'))}</strong>"
+        )
+        name_html = (
+            f'<a href="{_e(html_href)}" target="_blank" rel="noopener">{_e(item.get("name"))}</a>'
+            if html_href and item.get("name")
+            else _e(item.get("name"))
+        )
         link_parts = []
-        for label, key in (("HTML", "html"), ("MD", "markdown"), ("JSON", "json")):
-            href = links.get(key) if isinstance(links, dict) else None
-            fallback = reports.get(key) if isinstance(reports, dict) else None
-            if href or fallback:
-                link_parts.append(
-                    f'<a href="{_e(href or fallback)}" target="_blank" rel="noopener">{label}</a>'
-                )
+        if html_href:
+            link_parts.append(
+                f'<a href="{_e(html_href)}" target="_blank" rel="noopener">HTML Report</a>'
+            )
+        if json_href:
+            link_parts.append(
+                f'<a href="{_e(json_href)}" target="_blank" rel="noopener">JSON</a>'
+            )
         target_rows.append(
             "<tr>"
-            f"<td><strong>{_e(item.get('ticker'))}</strong></td>"
-            f"<td>{_e(item.get('name'))}<div class=\"muted\">{_e(item.get('instrument_type'))} · {_e(item.get('mode'))}</div></td>"
+            f"<td>{ticker_html}</td>"
+            f"<td>{name_html}<div class=\"muted\">{_e(item.get('instrument_type'))} · {_e(item.get('mode'))}</div></td>"
             f"<td>{price_text}<br><span class=\"muted\">identity={_e(item.get('identity_status'))}</span></td>"
             f"<td>{_badge(item.get('status'))}<div class=\"muted\">signal={_e(item.get('signal'))} · score={_score(item.get('score'))}</div></td>"
             f"<td>{_e(gates_text)}</td>"
@@ -977,6 +1009,23 @@ def render_dashboard(result: dict[str, Any]) -> str:
             ),
         ]
     )
+
+    publication_reasons_html = (
+        "".join(f'<span class="condition">{_e(item)}</span>' for item in publication_block_reasons)
+        or '<span class="muted">No publication blockers</span>'
+    )
+    conflict_rows_html = "".join(
+        "<tr>"
+        f"<td>{_e(item.get('conflict_id'))}</td>"
+        f"<td>{_badge(item.get('severity'))}</td>"
+        f"<td>{_e(item.get('type'))}</td>"
+        f"<td>{_e(item.get('agents'))}</td>"
+        f"<td>{_e(item.get('description'))}</td>"
+        f"<td>{_e(item.get('evidence_refs'))}</td>"
+        "</tr>"
+        for item in conflicts
+        if isinstance(item, dict)
+    ) or '<tr><td colspan="6">No cross-Agent conflicts detected.</td></tr>'
 
     round_header = f"Round {_e(round_info.get('round_number'))} · {_e(run_id)}"
     round_tab_class = "tab"
@@ -1024,9 +1073,23 @@ def render_dashboard(result: dict[str, Any]) -> str:
   <section id="overview" class="tab active">
     <h2>Overview</h2>
     <div class="kpis">{overview_kpis}</div>
+    <div class="columns">
+      <div class="panel">
+        <h3>Conditions</h3>
+        {overview_conditions}
+      </div>
+      <div class="panel">
+        <h3>Publication Gate <span class="muted">· {_e(release_status)}</span></h3>
+        <p class="muted">Release as an approved investment recommendation requires overall PASS/READY status, TAVA PASS, no hard blockers or critical conflicts, and recorded named human approval.</p>
+        {publication_reasons_html}
+      </div>
+    </div>
     <div class="panel">
-      <h3>Conditions</h3>
-      {overview_conditions}
+      <h3>Cross-Agent Conflicts ({len(conflicts)})</h3>
+      <table>
+        <thead><tr><th>Conflict</th><th>Severity</th><th>Type</th><th>Agents</th><th>Description</th><th>Evidence</th></tr></thead>
+        <tbody>{conflict_rows_html}</tbody>
+      </table>
     </div>
     <div class="columns">
       <div class="panel">
@@ -1175,12 +1238,16 @@ def render_dashboard(result: dict[str, Any]) -> str:
       {_kpi("p95 execution", f"{_e(metrics.get('p95_execution_time_ms'))} ms")}
       {_kpi("Cost (tokens)", metrics.get("token_usage"))}
       {_kpi("Regression rate", _rate(metrics.get("regression_rate")))}
+      {_kpi("Execution acceptance avg", _score(metrics.get("execution_acceptance_average")))}
+      {_kpi("Domain quality avg", _score(metrics.get("domain_quality_average")))}
+      {_kpi("Governance pass rate", _rate(metrics.get("governance_pass_rate")))}
     </div>
     <div class="panel">
       <h3>Agent Performance</h3>
+      <p class="muted">Scores are reported separately: execution/contract acceptance, independent domain quality, and governance eligibility are never collapsed into one score. Missing token usage marks efficiency incomplete.</p>
       <table>
         <thead>
-          <tr><th>Agent</th><th>Quality score</th><th>Acceptance rate</th><th>Reliability</th><th>Avg duration</th><th>p95 duration</th><th>Cost (tokens)</th><th>Regression rate</th><th>Evidence coverage</th><th>Prompt version</th></tr>
+          <tr><th>Agent</th><th>Execution acceptance</th><th>Domain quality</th><th>Governance verdict</th><th>Acceptance rate</th><th>Reliability</th><th>Avg duration</th><th>p95 duration</th><th>Cost (tokens)</th><th>Regression rate</th><th>Evidence coverage</th><th>Prompt version</th></tr>
         </thead>
         <tbody>{performance_rows_html}</tbody>
       </table>
@@ -1190,7 +1257,7 @@ def render_dashboard(result: dict[str, Any]) -> str:
       <p class="muted">Recorded executions use the versions below. Comparing Agent versions requires replaying identical historical test cases on each version; this fixture run records one version per Agent.</p>
       <table>
         <thead>
-          <tr><th>Agent</th><th>Agent version</th><th>Prompt version</th><th>Model config</th><th>Quality score</th><th>Acceptance rate</th></tr>
+          <tr><th>Agent</th><th>Agent version</th><th>Prompt version</th><th>Model config</th><th>Execution acceptance</th><th>Acceptance rate</th></tr>
         </thead>
         <tbody>{version_rows_html}</tbody>
       </table>
@@ -1260,6 +1327,25 @@ def render_dashboard(result: dict[str, Any]) -> str:
     <div class="panel">
       <h3>Research Report</h3>
       {research_html}
+    </div>
+    <div class="panel">
+      <h3>Publication Gate and Release Authorization</h3>
+      <div class="kv">{_kv_rows([
+        ("Publication allowed", result.get("publication_allowed")),
+        ("Review allowed (internal)", review_allowed),
+        ("Release status", release_status),
+        ("Human approval approved", human_approval.get("approved")),
+        ("Human approval approver", human_approval.get("approver")),
+        ("TAVA overall release verdict", verification.get("overall_release_verdict")),
+        ("Block reasons", publication_block_reasons),
+      ])}</div>
+    </div>
+    <div class="panel">
+      <h3>Cross-Agent Conflicts</h3>
+      <table>
+        <thead><tr><th>Conflict</th><th>Severity</th><th>Type</th><th>Agents</th><th>Description</th><th>Evidence</th></tr></thead>
+        <tbody>{conflict_rows_html}</tbody>
+      </table>
     </div>
     <div class="panel">
       <h3>Agent Provenance (model, prompt version, artifacts, permissions)</h3>

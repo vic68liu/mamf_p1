@@ -43,6 +43,17 @@ ROLE_EXTRA_KEYS = (
     "direction",
     "score",
     "consolidated_report",
+    "investment_eligibility",
+    "data_gate",
+    "risk_gate",
+    "audit_gate",
+    "candidate",
+    "candidate_status",
+    "evidence_completeness",
+    "country_coverage",
+    "data_freshness",
+    "sizing_explanation",
+    "decision_explanation",
 )
 
 

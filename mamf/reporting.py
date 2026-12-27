@@ -56,6 +56,10 @@ def render_markdown(result: dict[str, Any]) -> str:
         f"- **Round:** #{_fmt(round_info.get('round_number'))} · {result.get('run_id')} (workflow v{_fmt(round_info.get('workflow_version'))})",
         f"- **Run status:** {result.get('status')}",
         f"- **Publication allowed:** {_fmt(result.get('publication_allowed'))}",
+        f"- **Review allowed (internal):** {_fmt(result.get('review_allowed'))}",
+        f"- **Release status:** {_fmt(result.get('release_status'))}",
+        f"- **Publication block reasons:** {_fmt(result.get('publication_block_reasons'))}",
+        f"- **Cross-Agent conflicts:** {len(result.get('conflicts') or [])}",
         f"- **Waiting for human approval:** {_fmt(result.get('waiting_for_approval'))}",
         f"- **Human approval required:** {_fmt(result.get('human_approval_required'))}",
         f"- **Human approval recorded:** {_fmt(human_approval.get('approved'))} (approver: {_fmt(human_approval.get('approver'))})",
@@ -225,18 +229,23 @@ def render_markdown(result: dict[str, Any]) -> str:
         [
             "## Evaluation Scorecards",
             "",
-            "| Agent | Verdict | Score | Evidence | Completeness | Consistency | Calibration | Reproducibility | Efficiency |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| Agent | Execution acceptance | Domain quality | Governance verdict | Verdict | Score | Evidence | Completeness | Consistency | Calibration | Reproducibility | Efficiency |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
+    scorecards = result.get("quality_scorecards") or {}
     for task in tasks:
         evaluation = task.get("evaluation")
         if not isinstance(evaluation, dict):
             continue
         dimensions = evaluation.get("dimensions") or {}
+        scorecard = scorecards.get(task.get("agent_id")) or {}
         lines.append(
-            "| {agent} | {verdict} | {score} | {ev} | {comp} | {cons} | {cal} | {rep} | {eff} |".format(
+            "| {agent} | {acceptance} | {domain} | {governance} | {verdict} | {score} | {ev} | {comp} | {cons} | {cal} | {rep} | {eff} |".format(
                 agent=_safe_cell(task.get("agent_id")),
+                acceptance=_safe_cell(task.get("execution_acceptance_score", evaluation.get("score"))),
+                domain=_safe_cell(scorecard.get("domain_quality_score", task.get("domain_quality_score"))),
+                governance=_safe_cell(scorecard.get("governance_verdict", task.get("governance_verdict"))),
                 verdict=_safe_cell(evaluation.get("verdict")),
                 score=_safe_cell(evaluation.get("score")),
                 ev=_safe_cell(dimensions.get("evidence_traceability")),

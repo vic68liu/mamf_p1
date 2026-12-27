@@ -10,6 +10,8 @@ agents:
     skills:
       - skill: macro-cross-asset-analysis
         version: "1.2.0"
+      - skill: global-macro-coverage-audit
+        version: "1.2.0"
       - skill: liquidity-analysis
         version: "1.2.0"
       - skill: geopolitical-risk-review
