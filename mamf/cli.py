@@ -26,6 +26,10 @@ from .registry import Registry
 from .reporting import write_reports
 from .round_store import RoundStore
 from .scheduler import RoundScheduler
+from .target_instruments import (
+    run_target_agent_script,
+    sync_target_instruments_to_reports,
+)
 
 DEFAULT_ROUND_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config" / "round"
 
@@ -233,6 +237,30 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Exit with code 1 when governance audit fails",
     )
+
+    targets_parser = subparsers.add_parser(
+        "targets",
+        help="Run the Trader Expert Agent for a target instrument list and attach results to the dashboard",
+    )
+    targets_sub = targets_parser.add_subparsers(dest="targets_command", required=True)
+    for command_name, help_text in (
+        ("run", "Execute the target Agent for the list and sync results to reports/dashboard"),
+        ("sync", "Collect existing target Agent results and sync them to reports/dashboard"),
+    ):
+        target_parser = targets_sub.add_parser(command_name, help=help_text)
+        target_parser.add_argument(
+            "--list",
+            type=Path,
+            default=None,
+            help="Target instrument list file (default: <workspace>/target_instrument_list.txt)",
+        )
+        target_parser.add_argument("--workspace", type=Path, default=None)
+        target_parser.add_argument(
+            "--output-dir",
+            type=Path,
+            default=Path("reports"),
+            help="Reports directory whose dashboard/result will be updated",
+        )
 
     release_parser = subparsers.add_parser(
         "release", help="Release manifest validation and release notes"
@@ -538,6 +566,35 @@ def _git_audit_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _targets_command(args: argparse.Namespace) -> int:
+    workspace = (
+        args.workspace.resolve()
+        if args.workspace is not None
+        else Path(__file__).resolve().parent.parent.parent
+    )
+    list_path = args.list if args.list is not None else workspace / "target_instrument_list.txt"
+    execution = None
+    if args.targets_command == "run":
+        execution = run_target_agent_script(list_path, workspace=workspace)
+        if execution.get("exit_code") != 0:
+            raise MamfError(
+                f"Target Agent execution failed (exit {execution.get('exit_code')}): "
+                f"{(execution.get('stderr') or execution.get('stdout') or '')[-1000:]}"
+            )
+    summary = sync_target_instruments_to_reports(
+        list_path,
+        workspace=workspace,
+        output_dir=args.output_dir,
+    )
+    if execution is not None:
+        summary["execution"] = {
+            "exit_code": execution.get("exit_code"),
+            "trader_project": execution.get("trader_project"),
+        }
+    _print_json(summary)
+    return 0
+
+
 def _release_command(args: argparse.Namespace) -> int:
     root = Path(__file__).resolve().parent.parent
     if args.release_command == "check":
@@ -605,6 +662,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _git_audit_command(args)
         if args.command == "release":
             return _release_command(args)
+        if args.command == "targets":
+            return _targets_command(args)
         if args.command == "improve":
             return _improve_command(args)
         if args.command == "audit":

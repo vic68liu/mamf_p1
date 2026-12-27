@@ -231,6 +231,8 @@ def render_dashboard(result: dict[str, Any]) -> str:
     round_issues = result.get("issues") or []
     round_improvement_tasks = result.get("improvement_tasks") or []
     next_round_proposal = result.get("next_round_proposal")
+    target_data = result.get("target_instruments") or {}
+    target_results = list(target_data.get("results") or [])
     run_status = result.get("status")
     run_id = result.get("run_id")
     run_timestamp = result.get("run_timestamp")
@@ -917,6 +919,65 @@ def render_dashboard(result: dict[str, Any]) -> str:
     else:
         next_round_html = '<p class="muted">No next-round proposal recorded in this run.</p>'
 
+    # ------------------------------------------------------- Target Instruments
+    target_rows: list[str] = []
+    for item in target_results:
+        reports = item.get("reports") or {}
+        links = item.get("report_links") or {}
+        issue_text = "; ".join(str(issue) for issue in (item.get("critical_issues") or [])) or "none"
+        gates = item.get("gates") or {}
+        gates_text = (
+            ", ".join(f"{key}={value}" for key, value in gates.items() if value is not None)
+            if isinstance(gates, dict)
+            else str(gates)
+        )
+        price = item.get("latest_price")
+        price_text = f"{_e(price)} ({_e(item.get('price_date'))})" if price is not None else "N/A"
+        link_parts = []
+        for label, key in (("HTML", "html"), ("MD", "markdown"), ("JSON", "json")):
+            href = links.get(key) if isinstance(links, dict) else None
+            fallback = reports.get(key) if isinstance(reports, dict) else None
+            if href or fallback:
+                link_parts.append(
+                    f'<a href="{_e(href or fallback)}" target="_blank" rel="noopener">{label}</a>'
+                )
+        target_rows.append(
+            "<tr>"
+            f"<td><strong>{_e(item.get('ticker'))}</strong></td>"
+            f"<td>{_e(item.get('name'))}<div class=\"muted\">{_e(item.get('instrument_type'))} · {_e(item.get('mode'))}</div></td>"
+            f"<td>{price_text}<br><span class=\"muted\">identity={_e(item.get('identity_status'))}</span></td>"
+            f"<td>{_badge(item.get('status'))}<div class=\"muted\">signal={_e(item.get('signal'))} · score={_score(item.get('score'))}</div></td>"
+            f"<td>{_e(gates_text)}</td>"
+            f"<td>{_e(issue_text)}</td>"
+            f"<td>{' · '.join(link_parts) if link_parts else 'N/A'}</td>"
+            "</tr>"
+        )
+    target_rows_html = "".join(target_rows) or '<tr><td colspan="7">No target instrument results attached. Run `mamf targets run --list target_instrument_list.txt`.</td></tr>'
+    target_kpis = "".join(
+        [
+            _kpi("Target instruments", target_data.get("target_count", 0)),
+            _kpi(
+                "Completed",
+                target_data.get("completed_count", 0),
+                "good" if target_data.get("completed_count") else "neutral",
+            ),
+            _kpi(
+                "Failed",
+                target_data.get("failed_count", 0),
+                "bad" if target_data.get("failed_count") else "good",
+            ),
+            _kpi(
+                "Status counts",
+                ", ".join(
+                    f"{key}={value}"
+                    for key, value in (target_data.get("status_counts") or {}).items()
+                )
+                or "N/A",
+                "warn",
+            ),
+        ]
+    )
+
     round_header = f"Round {_e(round_info.get('round_number'))} · {_e(run_id)}"
     round_tab_class = "tab"
     if not round_summaries:
@@ -952,6 +1013,7 @@ def render_dashboard(result: dict[str, Any]) -> str:
 <nav>
   <button class="active" data-tab="overview">Overview</button>
   <button data-tab="round-history">Round History</button>
+  <button data-tab="target-instruments">Target Instruments</button>
   <button data-tab="agents">Agent Center</button>
   <button data-tab="tasks">Task Management</button>
   <button data-tab="performance">Performance</button>
@@ -1043,6 +1105,19 @@ def render_dashboard(result: dict[str, Any]) -> str:
           ("Next round approval required", True),
         ])}</div>
       </div>
+    </div>
+  </section>
+
+  <section id="target-instruments" class="tab">
+    <h2>Target Instruments <span class="muted">· Trader Expert Agent runs for {_e(target_data.get('source_list') or 'target_instrument_list.txt')}</span></h2>
+    <div class="kpis">{target_kpis}</div>
+    <div class="panel">
+      <h3>Target Instrument Analysis Results</h3>
+      <p class="muted">These are direct Trader Expert Agent runs triggered from the target instrument list. Exchange ETFs use exchange price history; QDII/open-end funds use Eastmoney NAV history converted to OHLCV CSV. Results are research-only and require human review; a signal of INSUFFICIENT_DATA means data/portfolio/identity gates were not satisfied (see critical issues and report links).</p>
+      <table>
+        <thead><tr><th>Ticker</th><th>Instrument</th><th>Latest price / NAV</th><th>Decision status / signal</th><th>Gates</th><th>Critical issues</th><th>Reports</th></tr></thead>
+        <tbody>{target_rows_html}</tbody>
+      </table>
     </div>
   </section>
 

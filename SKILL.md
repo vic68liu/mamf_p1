@@ -22,6 +22,7 @@ python -m mamf schedule <round_input.json> --iterations N --interval SECONDS [--
 python -m mamf hierarchy list|run|pipeline|history --config config/hierarchy.yaml
 python -m mamf release check|notes [--manifest release-manifest.yaml] [--out FILE]
 python -m mamf git-audit [--repo .] [--gate-exit-code]
+python -m mamf targets run|sync [--list ../target_instrument_list.txt] [--output-dir reports]
 python -m mamf dashboard --result reports/mamf_result.json --out reports/dashboard.html
 python -m mamf improve <improvement_proposal.json> [--output outcome.json]
 python -m mamf audit --state-dir .mamf_state [--result reports/mamf_result.json]

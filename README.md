@@ -113,6 +113,7 @@ python -m mamf history import FILE.jsonl [--state-dir .mamf_state]
 python -m mamf history backup --out FILE.zip [--state-dir .mamf_state]
 python -m mamf history restore FILE.zip [--state-dir .mamf_state]      # alias: rounds
 python -m mamf history sync-postgres --dsn DSN [--state-dir .mamf_state]
+python -m mamf targets run|sync [--list target_instrument_list.txt] [--workspace ..] [--output-dir reports]
 python -m mamf git-audit [--repo PATH] [--manifest FILE] [--gate-exit-code]
 python -m mamf release check [--manifest FILE] [--gate-exit-code]
 python -m mamf release notes [--manifest FILE] [--out FILE]
@@ -401,6 +402,10 @@ PROPOSED -> BENCHMARKED -> SHADOWED -> AWAITING_HUMAN_APPROVAL -> APPROVED -> DE
 - OpenTelemetry: `setup_tracing` configures a TracerProvider and optional OTLP HTTP exporter when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; FastAPI is instrumented through `FastAPIInstrumentor`.
 - Grafana: provisioning datasource + `monitoring/grafana/dashboards/mamf-overview.json` showing round counts, acceptance, publication gate, issues/improvement tasks, Agent quality and execution trends.
 - Docker Compose (`docker-compose.yml`) includes PostgreSQL, API, frontend nginx, Prometheus and Grafana. In networks where Docker Hub is blocked, pull images through a mirror (e.g. `docker.m.daocloud.io`) and re-tag them before `docker compose up -d`.
+
+## Target Instruments Dashboard Integration
+
+`python -m mamf targets run --list target_instrument_list.txt --output-dir reports` invokes the Trader Expert Agent for every target (exchange ETFs via price provider; QDII/open-end funds via Eastmoney NAV history converted to OHLCV CSV), collects the generated result JSON/snapshots/report links, writes `reports/target_instruments.json`, and attaches the results to `reports/mamf_result.json` and `reports/dashboard.html` under the **Target Instruments** tab. Use `mamf targets sync` to re-collect existing results without re-running the Agent.
 
 ## Git & Version Governance V1.0
 

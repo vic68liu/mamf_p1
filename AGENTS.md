@@ -21,6 +21,8 @@ python -m mamf serve --port 8000 --config-dir config/round --state-dir reports/.
 python -m mamf schedule examples/sample_round.json --config-dir config/round --iterations 2 --interval 0
 python -m mamf hierarchy list
 python -m mamf hierarchy run trading-round examples/sample_round.json
+python -m mamf targets run --list ../target_instrument_list.txt --output-dir reports
+python -m mamf targets sync --output-dir reports
 python -m mamf release check
 python -m mamf git-audit --gate-exit-code
 python -m mamf release notes --out reports/release-notes.md
