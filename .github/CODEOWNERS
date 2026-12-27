@@ -1,0 +1,14 @@
+# Default owners for Trading-MAMF
+* @vic68liu
+
+# Agent definitions, prompts, Skills and release governance require explicit review
+/agents/ @vic68liu
+/skills/ @vic68liu
+/config/ @vic68liu
+/workflows/ @vic68liu
+/schemas/ @vic68liu
+/migrations/ @vic68liu
+/release-manifest.yaml @vic68liu
+/VERSION @vic68liu
+/CHANGELOG.md @vic68liu
+/.github/ @vic68liu

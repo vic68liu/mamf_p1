@@ -665,6 +665,9 @@ def render_dashboard(result: dict[str, Any]) -> str:
     audit_rows = [
         ("Round", f"#{_e(round_info.get('round_number'))} · {_e(run_id)}"),
         ("Workflow version", round_info.get("workflow_version")),
+        ("Release", f"{_e(metadata.get('release_id'))} v{_e(metadata.get('release_version'))} · manifest_valid={_e(metadata.get('release_manifest_valid'))}"),
+        ("Release manifest hash", metadata.get("release_manifest_hash")),
+        ("Git commit / branch", f"{_e(metadata.get('git_short_sha') or metadata.get('git_commit_sha'))} · {_e(metadata.get('git_branch'))} · dirty={_e(metadata.get('git_dirty'))}"),
         ("Registry hash", metadata.get("registry_hash")),
         ("Config versions", metadata.get("config_versions")),
         ("Event log", f"{_e(metadata.get('event_log_ref'))} (hash-chained JSONL)"),

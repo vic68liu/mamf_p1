@@ -40,7 +40,21 @@ CREATE TABLE IF NOT EXISTS analysis_round (
     configuration     JSONB,
     market_data_ref   JSONB,
     summary           JSONB,
+    release_id        VARCHAR(150),
+    git_commit_sha    VARCHAR(128),
+    git_branch        VARCHAR(150),
+    git_dirty         BOOLEAN,
+    release_manifest  JSONB,
     content_hash      VARCHAR(128),
+    created_at        TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS release_manifest (
+    release_id        VARCHAR(150) PRIMARY KEY,
+    release_version   VARCHAR(50),
+    git_commit_sha    VARCHAR(128),
+    manifest_hash     VARCHAR(128),
+    manifest          JSONB,
     created_at        TIMESTAMPTZ DEFAULT NOW()
 );
 

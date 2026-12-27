@@ -320,6 +320,20 @@ def build_round_snapshot(
         "waiting_for_approval": bool(result.get("waiting_for_approval", True)),
         "next_round_proposed": isinstance(result.get("next_round_proposal"), dict),
     }
+    release = metadata.get("release")
+    if not isinstance(release, dict):
+        release = {
+            "release_id": metadata.get("release_id"),
+            "release_version": metadata.get("release_version"),
+            "manifest_hash": metadata.get("release_manifest_hash"),
+            "manifest_valid": metadata.get("release_manifest_valid"),
+            "git_commit_sha": metadata.get("git_commit_sha"),
+            "git_short_sha": metadata.get("git_short_sha"),
+            "git_branch": metadata.get("git_branch"),
+            "git_dirty": metadata.get("git_dirty"),
+            "manifest": None,
+        }
+    release = copy.deepcopy(release)
     round_meta = {
         "round_id": round_id,
         "round_number": round_number,
@@ -331,6 +345,11 @@ def build_round_snapshot(
         "started_at": result.get("run_timestamp"),
         "completed_at": metadata.get("completed_at") or result.get("run_timestamp"),
         "configuration": configuration,
+        "release": release,
+        "release_id": release.get("release_id"),
+        "git_commit_sha": release.get("git_commit_sha"),
+        "git_branch": release.get("git_branch"),
+        "git_dirty": release.get("git_dirty"),
         "evaluation_versions": evaluation_versions,
         "summary": summary,
         "round_info": copy.deepcopy(round_info),
@@ -340,6 +359,7 @@ def build_round_snapshot(
         "round": round_meta,
         "summary": summary,
         "configuration": copy.deepcopy(configuration),
+        "release": release,
         "market_data": market_data,
         "agent_executions": agent_executions,
         "skill_executions": skill_executions,
@@ -505,6 +525,19 @@ class RoundStore:
             "quality_average": summary.get("quality_average"),
             "accepted_agent_count": summary.get("accepted_agent_count", 0),
             "waiting_for_approval": summary.get("waiting_for_approval"),
+            "release_id": (round_meta.get("release") or {}).get("release_id")
+            or round_meta.get("release_id"),
+            "release_version": (round_meta.get("release") or {}).get("release_version"),
+            "git_commit_sha": (round_meta.get("release") or {}).get("git_commit_sha")
+            or round_meta.get("git_commit_sha"),
+            "git_branch": (round_meta.get("release") or {}).get("git_branch")
+            or round_meta.get("git_branch"),
+            "git_dirty": (round_meta.get("release") or {}).get("git_dirty")
+            if "git_dirty" in (round_meta.get("release") or {})
+            else round_meta.get("git_dirty"),
+            "release_manifest_valid": (round_meta.get("release") or {}).get(
+                "manifest_valid"
+            ),
         }
         with self.index_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, sort_keys=True, ensure_ascii=True) + "\n")

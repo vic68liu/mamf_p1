@@ -1,0 +1,12 @@
+agent_id: trader-expert
+version: 1.0.0
+prompt_version: 1.0.0
+role: specialist
+model_config_ref: trader-v1.0
+source_registry: config/round/agents.yaml
+skills:
+  - trading-scenario-design
+  - risk-reward-assessment
+  - entry-exit-planning
+output_schema: schemas/agent-report.schema.json
+execution_mode: recommendation_only

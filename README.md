@@ -55,6 +55,7 @@ P1 manages nine logical Agent roles in one daily dependency-based workflow. It s
 | **Scheduler daemon** (`mamf schedule`, `mamf/scheduler.py`) | Implemented: bounded or continuous loop, unique round IDs per iteration, reports/dashboard per round, advisory lock, graceful stop event |
 | **Hierarchical multi-manager deployment** (`config/hierarchy.yaml`, `mamf/hierarchy.py`, `mamf hierarchy`) | Implemented: central governance coordinator over domain Managers with parent/domain run history and governance invariant checks |
 | **OpenTelemetry / Prometheus / Grafana** | Implemented: optional OTel FastAPI instrumentation (`OTEL_EXPORTER_OTLP_ENDPOINT`), Prometheus metrics `/metrics`, Grafana provisioning + `monitoring/grafana/dashboards/mamf-overview.json`, Docker Compose stack |
+| **Git & Version Governance V1.0** | Implemented: standardized repo layout (`agents/`, `skills/`, `migrations/`, `docs/`), independent Agent SemVer, `release-manifest.yaml`, release manifest schema, Git commit SHA/release metadata in results/snapshots/PostgreSQL, `mamf git-audit`, `mamf release check|notes`, GitHub Actions CI/release workflows, PR template and CODEOWNERS |
 | Live OpenClaw runtime invocation | Not wired in P1; adapter boundary documented and fixture/local-project adapters used |
 
 ## Quick start
@@ -73,6 +74,8 @@ python -m mamf history sync-postgres --dsn postgresql://mamf:mamf@127.0.0.1:5543
 python -m mamf serve --port 8000 --config-dir config/round --state-dir reports/.live_state
 (cd frontend && npm install && npm run build)
 docker compose up -d
+python -m mamf release check
+python -m mamf git-audit --gate-exit-code
 python -m mamf improve examples/improvement_approved.json
 python -m mamf audit --state-dir reports/.state
 pytest -q
@@ -110,6 +113,9 @@ python -m mamf history import FILE.jsonl [--state-dir .mamf_state]
 python -m mamf history backup --out FILE.zip [--state-dir .mamf_state]
 python -m mamf history restore FILE.zip [--state-dir .mamf_state]      # alias: rounds
 python -m mamf history sync-postgres --dsn DSN [--state-dir .mamf_state]
+python -m mamf git-audit [--repo PATH] [--manifest FILE] [--gate-exit-code]
+python -m mamf release check [--manifest FILE] [--gate-exit-code]
+python -m mamf release notes [--manifest FILE] [--out FILE]
 python -m mamf serve [--host 127.0.0.1] [--port 8000] [--config-dir config/round] [--state-dir .mamf_state]
 python -m mamf schedule INPUT [--config-dir config/round] [--state-dir .mamf_state] [--output-dir reports/scheduled]
                          [--iterations N] [--interval SECONDS] [--live] [--workspace ..] [--dashboard]
@@ -395,6 +401,37 @@ PROPOSED -> BENCHMARKED -> SHADOWED -> AWAITING_HUMAN_APPROVAL -> APPROVED -> DE
 - OpenTelemetry: `setup_tracing` configures a TracerProvider and optional OTLP HTTP exporter when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; FastAPI is instrumented through `FastAPIInstrumentor`.
 - Grafana: provisioning datasource + `monitoring/grafana/dashboards/mamf-overview.json` showing round counts, acceptance, publication gate, issues/improvement tasks, Agent quality and execution trends.
 - Docker Compose (`docker-compose.yml`) includes PostgreSQL, API, frontend nginx, Prometheus and Grafana. In networks where Docker Hub is blocked, pull images through a mirror (e.g. `docker.m.daocloud.io`) and re-tag them before `docker compose up -d`.
+
+## Git & Version Governance V1.0
+
+GitHub is the single source of truth for Agent definitions, prompts, Skills, workflows, schemas, source, tests, evaluation rules and release manifests. PostgreSQL and immutable round snapshots record runtime executions.
+
+### Standardized layout
+
+- `agents/<agent>/AGENT.md`, `prompts/system.md`, `config.yaml` — canonical Agent definitions for Management, Global Macro, Trader Expert, IDR_P1, TAVA_P1 and Self-Reinforcement Evaluator.
+- `skills/<skill>/SKILL.md` — orchestration, execution-logging, agent-evaluation, round-comparison, self-reinforcement.
+- `docs/architecture`, `docs/engineering-spec`, `docs/agent-design`, `docs/operations` — architecture, contracts, roles and governance/deployment operations.
+- `migrations/001_initial_schema.sql`, `migrations/002_release_git_governance.sql` — versioned PostgreSQL migrations (also applied automatically by `PostgresRoundStore.ensure_schema`).
+- `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/pull_request_template.md`, `.github/CODEOWNERS`, `CONTRIBUTING.md` — CI regression tests, release validation, PR approval governance.
+- `VERSION`, `CHANGELOG.md`, `release-manifest.yaml`, `schemas/release-manifest.schema.json` — release metadata.
+
+### Independent Agent versioning and manifest
+
+`release-manifest.yaml` declares `release_id`, `release_version`, independent Agent versions, prompt versions, Skill versions, workflow versions and `evaluation_rules_version`. Each run validates it against the runtime registry (`config` and `config/round`) and records:
+
+- `result.metadata.release_id`, `release_version`, `release_manifest_hash`, `release_manifest_valid`, full `release` snapshot.
+- `result.metadata.git_commit_sha`, `git_short_sha`, `git_branch`, `git_dirty` and Git remote details.
+- Round snapshot `round.release` / `git_commit_sha` and index fields.
+- PostgreSQL `analysis_round.release_id`, `git_commit_sha`, `git_branch`, `git_dirty`, `release_manifest` plus `release_manifest` table.
+
+`MAMF_ENFORCE_RELEASE_MANIFEST=1` (or `policies.framework_rules.require_release_manifest: true`) blocks a round with `RELEASE_MANIFEST_INVALID` when runtime Agent versions drift from the approved manifest.
+
+### Governance commands
+
+- `python -m mamf release check --gate-exit-code` — validate manifest against both registries and SemVer rules.
+- `python -m mamf git-audit --gate-exit-code` — audit Git repo state (branch/SHA/dirty/remotes), expected tracked Agent/Skill/workflow/schema/test files, manifest consistency, regression test presence and sensitive tracked files.
+- `python -m mamf release notes --out release-notes.md` — generate release notes from the manifest, Git commit and recent history.
+- Local Git repository initialized with baseline and governance commits; add a GitHub remote and push when a remote is available. Self-Reinforcement/Improvement Agents remain proposal-only and never commit directly to `main`.
 
 ## Testing and acceptance cases
 

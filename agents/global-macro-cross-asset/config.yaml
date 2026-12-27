@@ -1,0 +1,12 @@
+agent_id: global-macro-analysis
+version: 1.2.0
+prompt_version: 1.2.0
+role: specialist
+model_config_ref: macro-v1.2
+source_registry: config/round/agents.yaml
+skills:
+  - macro-cross-asset-analysis
+  - liquidity-analysis
+  - geopolitical-risk-review
+output_schema: schemas/agent-report.schema.json
+execution_mode: recommendation_only

@@ -61,6 +61,8 @@ def render_markdown(result: dict[str, Any]) -> str:
         f"- **Human approval recorded:** {_fmt(human_approval.get('approved'))} (approver: {_fmt(human_approval.get('approver'))})",
         f"- **Execution mode:** {result.get('execution_mode')}",
         f"- **Broker execution enabled:** {_fmt(governance.get('broker_execution_enabled'))}",
+        f"- **Release:** {_fmt(metadata.get('release_id'))} v{_fmt(metadata.get('release_version'))} (manifest_valid={_fmt(metadata.get('release_manifest_valid'))})",
+        f"- **Git commit:** {_fmt(metadata.get('git_commit_sha'))} (branch={_fmt(metadata.get('git_branch'))}, dirty={_fmt(metadata.get('git_dirty'))})",
         f"- **Risk gate:** {risk_gate.get('status', 'N/A')} (veto={_fmt(risk_gate.get('veto'))}, hard_breach={_fmt(risk_gate.get('hard_breach'))})",
         f"- **TAVA verification:** {verification.get('status', 'N/A')} (score={_fmt(verification.get('score'))}, verified={_fmt(verification.get('verified'))})",
         f"- **Conditions:** {_fmt(conditions)}",

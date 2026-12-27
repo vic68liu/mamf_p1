@@ -21,6 +21,9 @@ python -m mamf serve --port 8000 --config-dir config/round --state-dir reports/.
 python -m mamf schedule examples/sample_round.json --config-dir config/round --iterations 2 --interval 0
 python -m mamf hierarchy list
 python -m mamf hierarchy run trading-round examples/sample_round.json
+python -m mamf release check
+python -m mamf git-audit --gate-exit-code
+python -m mamf release notes --out reports/release-notes.md
 python -m mamf dashboard --result reports/mamf_result.json --out reports/dashboard.html
 python -m mamf improve examples/improvement_approved.json
 python -m mamf audit --state-dir .mamf_state
@@ -53,6 +56,8 @@ pytest -q
 - Honor a Risk Agent veto regardless of any decision score or recommendation.
 - Block publication when TAVA returns FAIL or is unavailable.
 - Route all Agent improvements through proposal → benchmark → regression tests → shadow comparison → named human approval → deploy → monitor.
+- Keep Agent definitions/prompts/Skills/workflows/tests and `release-manifest.yaml` versioned in Git; update independent SemVer, `VERSION` and `CHANGELOG.md` when behavior changes; record release ID, manifest hash and Git commit SHA in every round.
+- Run `mamf release check`, `mamf git-audit --gate-exit-code` and `pytest -q` before proposing a release; Self-Reinforcement/Improvement Agents prepare proposals/PRs for human approval and never commit directly to `main`.
 
 ## Never
 
@@ -65,6 +70,8 @@ pytest -q
 - Change scoring weights, gate thresholds, immutable safety rules or production logic silently.
 - Assume live OpenClaw CLI/API compatibility without validating it against the installed release.
 - Let the console or report summarize Agent activity from LLM narration instead of persisted execution records, evaluations and events.
+- Commit secrets, API keys, `.env` files, runtime state, execution logs, generated reports, large market snapshots or `node_modules`/`dist` to Git.
+- Deploy or run a production round with Agent/prompt/Skill versions that do not match the approved release manifest when `require_release_manifest` is enforced.
 
 ## Rules and configs
 
@@ -79,5 +86,7 @@ pytest -q
 - `frontend/` — React + TypeScript console (Vite; `npm run build` produces `frontend/dist`, served by the API).
 - `mamf/scheduler.py` — scheduled round daemon; `mamf/hierarchy.py` + `config/hierarchy.yaml` — hierarchical multi-manager coordinator.
 - `mamf/observability.py`, `monitoring/` — Prometheus metrics, OpenTelemetry instrumentation hooks, Grafana provisioning/dashboard; `docker-compose.yml`/`Dockerfile` — production service topology.
+- `release-manifest.yaml`, `VERSION`, `CHANGELOG.md`, `schemas/release-manifest.schema.json` — Git & version governance release metadata; `mamf/git_governance.py` — release validation, Git SHA tracking and repository audit.
+- `agents/`, `skills/`, `migrations/`, `docs/`, `.github/`, `CONTRIBUTING.md` — standardized Agent definitions, Skills, PostgreSQL migrations, governance docs, CI/release workflows, PR template and CODEOWNERS.
 
 Changes to weights, thresholds, risk gates, immutable rules or production definitions require named human approval and version control.

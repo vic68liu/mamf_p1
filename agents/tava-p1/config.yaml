@@ -1,0 +1,12 @@
+agent_id: tava-p1
+version: 1.0.0
+prompt_version: 1.0.0
+role: independent_verifier
+model_config_ref: tava-p1-v1.0
+source_registry: config/round/agents.yaml
+skills:
+  - evidence-verification
+  - calculation-verification
+  - data-freshness-audit
+output_schema: schemas/agent-report.schema.json
+execution_mode: recommendation_only

@@ -13,6 +13,12 @@ from .comparison import benchmark_versions, compare_rounds, compute_trends
 from .dashboard import write_dashboard
 from .errors import MamfError
 from .hierarchy import DEFAULT_HIERARCHY_CONFIG, HierarchicalCoordinator
+from .git_governance import (
+    audit_repository,
+    generate_release_notes,
+    load_release_manifest,
+    validate_release_manifest,
+)
 from .improvement import evaluate_proposal
 from .loader import load_config, load_input
 from .manager import AgentManager
@@ -210,6 +216,38 @@ def build_parser() -> argparse.ArgumentParser:
     hierarchy_pipeline.add_argument("--live-workspace", type=Path, default=None)
     hierarchy_history = hierarchy_sub.add_parser("history", help="Show central hierarchy history")
     hierarchy_history.add_argument("--config", type=Path, default=DEFAULT_HIERARCHY_CONFIG)
+
+    git_audit_parser = subparsers.add_parser(
+        "git-audit",
+        help="Audit Git tracking, Agent definitions, versions, schemas and release manifest governance",
+    )
+    git_audit_parser.add_argument(
+        "--repo",
+        type=Path,
+        default=None,
+        help="Repository root (default: mamf_p1 project root)",
+    )
+    git_audit_parser.add_argument("--manifest", type=Path, default=None)
+    git_audit_parser.add_argument(
+        "--gate-exit-code",
+        action="store_true",
+        help="Exit with code 1 when governance audit fails",
+    )
+
+    release_parser = subparsers.add_parser(
+        "release", help="Release manifest validation and release notes"
+    )
+    release_sub = release_parser.add_subparsers(dest="release_command", required=True)
+    release_check = release_sub.add_parser(
+        "check", help="Validate release manifest against daily and round registries"
+    )
+    release_check.add_argument("--manifest", type=Path, default=None)
+    release_check.add_argument("--gate-exit-code", action="store_true")
+    release_notes = release_sub.add_parser(
+        "notes", help="Generate release notes from the manifest and Git history"
+    )
+    release_notes.add_argument("--manifest", type=Path, default=None)
+    release_notes.add_argument("--out", type=Path, default=None)
 
     dashboard_parser = subparsers.add_parser(
         "dashboard", help="Render a static HTML operations dashboard from a mamf_result.json"
@@ -491,6 +529,40 @@ def _hierarchy_command(args: argparse.Namespace) -> int:
     return 2
 
 
+def _git_audit_command(args: argparse.Namespace) -> int:
+    repo_root = Path(args.repo) if args.repo else Path(__file__).resolve().parent.parent
+    report = audit_repository(repo_root, manifest_path=args.manifest)
+    _print_json(report)
+    if args.gate_exit_code and not report["governance"]["passed"]:
+        return 1
+    return 0
+
+
+def _release_command(args: argparse.Namespace) -> int:
+    root = Path(__file__).resolve().parent.parent
+    if args.release_command == "check":
+        manifest = load_release_manifest(args.manifest)
+        loaded = []
+        for config_dir in (root / "config", root / "config" / "round"):
+            if (config_dir / "agents.yaml").is_file():
+                loaded.append(load_config(config_dir))
+        result = validate_release_manifest(manifest, configs=loaded)
+        _print_json(result)
+        if args.gate_exit_code and not result["valid"]:
+            return 1
+        return 0
+    if args.release_command == "notes":
+        notes = generate_release_notes(repo_root=root, manifest_path=args.manifest)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(notes, encoding="utf-8")
+            _print_json({"path": str(args.out)})
+        else:
+            print(notes.rstrip())
+        return 0
+    return 2
+
+
 def _registry_command(args: argparse.Namespace) -> int:
     config = load_config(args.config_dir)
     registry = Registry(config)
@@ -529,6 +601,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _schedule_command(args)
         if args.command == "hierarchy":
             return _hierarchy_command(args)
+        if args.command == "git-audit":
+            return _git_audit_command(args)
+        if args.command == "release":
+            return _release_command(args)
         if args.command == "improve":
             return _improve_command(args)
         if args.command == "audit":

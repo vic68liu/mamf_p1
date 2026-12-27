@@ -18,6 +18,7 @@ from .errors import InputError
 from .evaluator import evaluate_result
 from .event_store import EventStore, StateStore
 from .findings import assign_finding_ids, make_finding
+from .git_governance import release_metadata, requires_release_manifest
 from .improvement import evaluate_proposal
 from .improvement_tasks import build_round_improvement_records
 from .metrics import compute_metrics
@@ -332,6 +333,21 @@ class AgentManager:
         governance_block = False
         publication_block_emitted = False
         interrupted = False
+        release_info = release_metadata(self.config)
+        if requires_release_manifest(self.config) and not release_info.get("manifest_valid"):
+            governance_block = True
+            add_manager_finding(
+                make_finding(
+                    "RELEASE_MANIFEST_INVALID",
+                    "CRITICAL",
+                    "GOVERNANCE",
+                    "Release manifest does not match the runtime Agent registry; production round is blocked.",
+                    "; ".join(release_info.get("manifest_errors") or ["release manifest missing or invalid"]),
+                    "The round cannot be attributed to an approved release of Agent, prompt and Skill versions.",
+                    "Update release-manifest.yaml and VERSION through the approved Git release process.",
+                    source="governance",
+                )
+            )
 
         envelopes = build_task_envelopes(
             run_input,
@@ -407,6 +423,12 @@ class AgentManager:
                 "agent_count": len(self.registry.agents),
                 "enabled_agent_count": len(self.registry.enabled_agents()),
                 "adapter": adapter_name,
+                "release_id": release_info.get("release_id"),
+                "git_commit_sha": release_info.get("git_commit_sha"),
+                "git_branch": release_info.get("git_branch"),
+                "git_dirty": release_info.get("git_dirty"),
+                "release_manifest_hash": release_info.get("manifest_hash"),
+                "release_manifest_valid": release_info.get("manifest_valid"),
             },
         )
         emit(
@@ -1564,6 +1586,16 @@ class AgentManager:
                 "deterministic": True,
                 "live_mode": bool(run_input.get("live_mode", False)),
                 "live_integrations": copy.deepcopy(run_input.get("live_integrations") or []),
+                "release_id": release_info.get("release_id"),
+                "release_version": release_info.get("release_version"),
+                "release_manifest_hash": release_info.get("manifest_hash"),
+                "release_manifest_valid": release_info.get("manifest_valid"),
+                "release_manifest_errors": list(release_info.get("manifest_errors") or []),
+                "git_commit_sha": release_info.get("git_commit_sha"),
+                "git_short_sha": release_info.get("git_short_sha"),
+                "git_branch": release_info.get("git_branch"),
+                "git_dirty": release_info.get("git_dirty"),
+                "release": release_info,
                 "completed_at": completed_at,
                 "inputs_hash": inputs_hash,
                 "market_data": market_data_meta,

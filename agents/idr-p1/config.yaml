@@ -1,0 +1,12 @@
+agent_id: idr-p1
+version: 1.0.0
+prompt_version: 1.0.0
+role: decision
+model_config_ref: idr-p1-v1.0
+source_registry: config/round/agents.yaml
+skills:
+  - investment-decision-analysis
+  - conflict-resolution
+  - risk-gate-enforcement
+output_schema: schemas/agent-report.schema.json
+execution_mode: recommendation_only

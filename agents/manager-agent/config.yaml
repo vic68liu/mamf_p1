@@ -1,0 +1,13 @@
+agent_id: management-agent
+version: 1.1.0
+prompt_version: 1.1.0
+role: report
+model_config_ref: manager-v1.1
+source_registry: config/round/agents.yaml
+skills:
+  - orchestration-summary
+  - consolidated-reporting
+  - next-round-planning
+output_schema: schemas/agent-report.schema.json
+human_approval_required: true
+execution_mode: recommendation_only

@@ -6,7 +6,9 @@ from typing import Any
 
 from .errors import ConfigError
 
-DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parent.parent / "sql" / "postgresql_schema.sql"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_SCHEMA_PATH = PROJECT_ROOT / "sql" / "postgresql_schema.sql"
+MIGRATIONS_DIR = PROJECT_ROOT / "migrations"
 
 
 def _json(value: Any) -> str | None:
@@ -49,8 +51,14 @@ class PostgresRoundStore:
     def ensure_schema(self) -> None:
         connection = self._connect()
         schema_sql = self.schema_path.read_text(encoding="utf-8")
+        migration_sqls: list[str] = []
+        if MIGRATIONS_DIR.is_dir():
+            for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                migration_sqls.append(migration.read_text(encoding="utf-8"))
         with connection.cursor() as cursor:
             cursor.execute(schema_sql)
+            for sql in migration_sqls:
+                cursor.execute(sql)
         connection.commit()
 
     def save_snapshot(self, snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -62,6 +70,21 @@ class PostgresRoundStore:
         summary = snapshot.get("summary") or round_meta.get("summary") or {}
         configuration = snapshot.get("configuration") or round_meta.get("configuration") or {}
         market_data = snapshot.get("market_data") or {}
+        release = (
+            snapshot.get("release")
+            or round_meta.get("release")
+            or (snapshot.get("result") or {}).get("metadata", {}).get("release")
+            or {}
+        )
+        if not isinstance(release, dict):
+            release = {}
+        release_id = release.get("release_id") or round_meta.get("release_id")
+        git_commit_sha = release.get("git_commit_sha") or round_meta.get("git_commit_sha")
+        git_branch = release.get("git_branch") or round_meta.get("git_branch")
+        git_dirty = release.get("git_dirty")
+        release_manifest = release.get("manifest")
+        manifest_hash = release.get("manifest_hash")
+        release_version = release.get("release_version")
         try:
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -69,8 +92,9 @@ class PostgresRoundStore:
                     INSERT INTO analysis_round (
                         round_id, round_number, workflow_id, workflow_version, market_date,
                         status, started_at, completed_at, configuration, market_data_ref,
-                        summary, content_hash
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        summary, release_id, git_commit_sha, git_branch, git_dirty,
+                        release_manifest, content_hash
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (round_id) DO NOTHING
                     """,
                     (
@@ -91,9 +115,30 @@ class PostgresRoundStore:
                             }
                         ),
                         _json(summary),
+                        release_id,
+                        git_commit_sha,
+                        git_branch,
+                        git_dirty,
+                        _json(release_manifest),
                         snapshot.get("content_hash"),
                     ),
                 )
+                if release_id:
+                    cursor.execute(
+                        """
+                        INSERT INTO release_manifest (
+                            release_id, release_version, git_commit_sha, manifest_hash, manifest
+                        ) VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT (release_id) DO NOTHING
+                        """,
+                        (
+                            release_id,
+                            release_version,
+                            git_commit_sha,
+                            manifest_hash,
+                            _json(release_manifest),
+                        ),
+                    )
 
                 for task in (snapshot.get("result") or {}).get("tasks") or []:
                     cursor.execute(

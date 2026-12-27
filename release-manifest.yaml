@@ -1,0 +1,154 @@
+release_id: trading-mamf-1.1.0
+release_version: 1.1.0
+released_at: "2026-12-27"
+
+agents:
+  global-macro-analysis:
+    version: 1.2.0
+    prompt_version: 1.2.0
+    model_config_ref: macro-v1.2
+    skills:
+      - skill: macro-cross-asset-analysis
+        version: "1.2.0"
+      - skill: liquidity-analysis
+        version: "1.2.0"
+      - skill: geopolitical-risk-review
+        version: "1.2.0"
+
+  trader-expert:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: trader-v1.0
+    skills:
+      - skill: trading-scenario-design
+        version: "1.0.0"
+      - skill: risk-reward-assessment
+        version: "1.0.0"
+      - skill: entry-exit-planning
+        version: "1.0.0"
+
+  idr-p1:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: idr-p1-v1.0
+    skills:
+      - skill: investment-decision-analysis
+        version: "1.0.0"
+      - skill: conflict-resolution
+        version: "1.0.0"
+      - skill: risk-gate-enforcement
+        version: "1.0.0"
+
+  tava-p1:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: tava-p1-v1.0
+    skills:
+      - skill: evidence-verification
+        version: "1.0.0"
+      - skill: calculation-verification
+        version: "1.0.0"
+      - skill: data-freshness-audit
+        version: "1.0.0"
+
+  self-reinforcement-evaluator:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: eval-v1.0
+    skills:
+      - skill: independent-quality-evaluation
+        version: "1.0.0"
+      - skill: weakness-detection
+        version: "1.0.0"
+      - skill: improvement-planning
+        version: "1.0.0"
+
+  management-agent:
+    version: 1.1.0
+    prompt_version: 1.1.0
+    model_config_ref: manager-v1.1
+    skills:
+      - skill: orchestration-summary
+        version: "1.1.0"
+      - skill: consolidated-reporting
+        version: "1.1.0"
+      - skill: next-round-planning
+        version: "1.1.0"
+
+  macro-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/macro-v1
+    skills:
+      - skill: macro-analysis
+        version: "1.0.0"
+
+  liquidity-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/liquidity-v1
+    skills:
+      - skill: liquidity-analysis
+        version: "1.0.0"
+
+  bond-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/bond-v1
+    skills:
+      - skill: bond-analysis
+        version: "1.0.0"
+
+  equity-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/equity-v1
+    skills:
+      - skill: equity-analysis
+        version: "1.0.0"
+
+  technical-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/technical-v1
+    skills:
+      - skill: technical-analysis
+        version: "1.0.0"
+
+  risk-analysis:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/risk-v1
+    skills:
+      - skill: risk-analysis
+        version: "1.0.0"
+
+  investment-decision:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/idr-v1
+    skills:
+      - skill: investment-decision
+        version: "1.0.0"
+
+  tava-auditor:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/tava-v1
+    skills:
+      - skill: tava-verification
+        version: "1.0.0"
+
+  research-report:
+    version: 1.0.0
+    prompt_version: 1.0.0
+    model_config_ref: models/report-v1
+    skills:
+      - skill: research-report
+        version: "1.0.0"
+
+workflow_versions:
+  daily-trading-run: "1.0"
+  trading-analysis-round: "1.1"
+
+evaluation_rules_version: "1.0.0"

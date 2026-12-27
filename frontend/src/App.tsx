@@ -498,6 +498,8 @@ export default function App() {
           <div className="panel">
             <h3>Audit Trail</h3>
             <div className="kv">
+              <span>Release / manifest</span><span>{result?.metadata?.release_id} v{result?.metadata?.release_version} · valid={String(result?.metadata?.release_manifest_valid)}</span>
+              <span>Git commit / branch</span><span>{result?.metadata?.git_short_sha || result?.metadata?.git_commit_sha} · {result?.metadata?.git_branch} · dirty={String(result?.metadata?.git_dirty)}</span>
               <span>Registry hash</span><span>{result?.metadata?.registry_hash}</span>
               <span>Event log</span><span>{result?.metadata?.event_log_ref} (hash-chained JSONL)</span>
               <span>Round history</span><span>round_history/rounds.jsonl + immutable snapshots</span>

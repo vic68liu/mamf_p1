@@ -1,0 +1,13 @@
+agent_id: self-reinforcement-evaluator
+version: 1.0.0
+prompt_version: 1.0.0
+role: evaluator
+model_config_ref: eval-v1.0
+source_registry: config/round/agents.yaml
+skills:
+  - independent-quality-evaluation
+  - weakness-detection
+  - improvement-planning
+output_schema: schemas/agent-report.schema.json
+execution_mode: recommendation_only
+self_modification_allowed: false

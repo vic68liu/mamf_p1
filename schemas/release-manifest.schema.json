@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mamf.local/schemas/release-manifest.schema.json",
+  "title": "ReleaseManifest",
+  "description": "Immutable release manifest tying independent Agent, prompt, Skill, workflow and evaluation rule versions to Git and analysis rounds.",
+  "type": "object",
+  "required": ["release_id", "release_version", "agents", "workflow_versions", "evaluation_rules_version"],
+  "properties": {
+    "release_id": { "type": "string", "minLength": 1 },
+    "release_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "released_at": { "type": "string" },
+    "agents": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["version", "prompt_version"],
+        "properties": {
+          "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "prompt_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "model_config_ref": { "type": "string" },
+          "skills": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "required": ["skill", "version"],
+                  "properties": {
+                    "skill": { "type": "string" },
+                    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "workflow_versions": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "evaluation_rules_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+  },
+  "additionalProperties": true
+}

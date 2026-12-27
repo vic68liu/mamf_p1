@@ -20,6 +20,8 @@ python -m mamf history list|show|compare|trends|benchmark|export|import|backup|r
 python -m mamf serve --port 8000 --config-dir config/round --state-dir .mamf_state
 python -m mamf schedule <round_input.json> --iterations N --interval SECONDS [--live] --state-dir .mamf_state
 python -m mamf hierarchy list|run|pipeline|history --config config/hierarchy.yaml
+python -m mamf release check|notes [--manifest release-manifest.yaml] [--out FILE]
+python -m mamf git-audit [--repo .] [--gate-exit-code]
 python -m mamf dashboard --result reports/mamf_result.json --out reports/dashboard.html
 python -m mamf improve <improvement_proposal.json> [--output outcome.json]
 python -m mamf audit --state-dir .mamf_state [--result reports/mamf_result.json]
@@ -47,6 +49,7 @@ python -m mamf registry [--config-dir config]
 - React console: `frontend/` (`npm install && npm run build`), served by the API at `/`; interactive Agent Management Console with start round, history/comparison, approvals and all console views.
 - Observability/production stack: Prometheus `/metrics`, Grafana provisioning/dashboard, optional OpenTelemetry OTLP export (`OTEL_EXPORTER_OTLP_ENDPOINT`), Docker Compose services postgres/api/frontend/prometheus/grafana.
 - Scheduler daemon (`mamf schedule`) and hierarchical multi-manager coordinator (`mamf hierarchy`, `config/hierarchy.yaml`) are implemented.
+- Git & version governance: `release-manifest.yaml` + `VERSION` + independent Agent SemVer, Git commit SHA/release metadata in results/snapshots/PostgreSQL (`release_id`, `git_commit_sha`, `release_manifest`), `mamf release check|notes`, `mamf git-audit`, standardized `agents/`, `skills/`, `migrations/`, `docs/`, `.github/workflows/ci.yml` and `release.yml`, PR template/CODEOWNERS. `MAMF_ENFORCE_RELEASE_MANIFEST=1` blocks unapproved version drift.
 
 ## Behaviour
 

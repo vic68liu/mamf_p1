@@ -40,6 +40,7 @@ node_modules/
 dist/
 build/
 .vite/
+*.tsbuildinfo
 
 # Temporary files
 tmp/
